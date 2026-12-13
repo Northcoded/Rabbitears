@@ -102,7 +102,11 @@
     {
       "id": "ytv",
       "network": "YTV",
-      "networkShows": ["ReBoot", "Are You Afraid of the Dark?", "The Adventures of Dudley the Dragon"],
+      "networkShows": [
+        "ReBoot",
+        "Are You Afraid of the Dark?",
+        "The Adventures of Dudley the Dragon"
+      ],
       "num": 5,
       "call": "YTV",
       "name": "YTV",
@@ -123,6 +127,31 @@
       "type": "station",
       "blurb": "A whole week of real TV: cartoons in the morning, news at six, movies at nine, late night after eleven.",
       "blocks": [
+        {
+          "name": "Christmas Morning Special",
+          "season": {
+            "from": "12-25",
+            "to": "12-25"
+          },
+          "start": "06:00",
+          "end": "12:00",
+          "from": [
+            "christmas",
+            "saturday-90s"
+          ]
+        },
+        {
+          "name": "Christmas Eve Special",
+          "season": {
+            "from": "12-24",
+            "to": "12-24"
+          },
+          "start": "17:00",
+          "end": "23:00",
+          "from": [
+            "christmas"
+          ]
+        },
         {
           "name": "Saturday Morning Cartoons",
           "days": [
@@ -225,7 +254,10 @@
     {
       "id": "much",
       "network": "MuchMusic",
-      "networkShows": ["Electric Circus", "MuchMusic Video Awards"],
+      "networkShows": [
+        "Electric Circus",
+        "MuchMusic Video Awards"
+      ],
       "num": 7,
       "call": "MUCH",
       "name": "MuchMusic",
@@ -236,7 +268,11 @@
     {
       "id": "teletoon",
       "network": "Teletoon",
-      "networkShows": ["6teen", "Total Drama Island", "Undergrads"],
+      "networkShows": [
+        "6teen",
+        "Total Drama Island",
+        "Undergrads"
+      ],
       "num": 8,
       "call": "TELE",
       "name": "Teletoon",
@@ -262,7 +298,11 @@
     {
       "id": "snick-tgif",
       "network": "Nickelodeon",
-      "networkShows": ["All That", "Kenan & Kel", "The Adventures of Pete & Pete"],
+      "networkShows": [
+        "All That",
+        "Kenan & Kel",
+        "The Adventures of Pete & Pete"
+      ],
       "num": 9,
       "call": "SNICK",
       "name": "SNICK & TGIF",
@@ -278,7 +318,11 @@
     {
       "id": "comedy-central",
       "network": "Comedy Central",
-      "networkShows": ["South Park", "The Daily Show", "Dr. Katz, Professional Therapist"],
+      "networkShows": [
+        "South Park",
+        "The Daily Show",
+        "Dr. Katz, Professional Therapist"
+      ],
       "num": 10,
       "call": "COMDY",
       "name": "Comedy Central",
