@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectVideos, searchItems, frameUrl } from './lib/archive.js';
-import { buildPlaylist, locate, airings, seededRandom } from './lib/schedule.js';
+import { buildPlaylist, locate, airings, seededRandom, refreshPlan } from './lib/schedule.js';
 import { aiInfo, aiStats, aiAvailable, curateTapes, AI_VERSION, writeForecastScript, writeFacts, writeAnnouncerLine, channelFromSentence, suggestChannels } from './lib/ai.js';
 import { voiceAvailable, speak } from './lib/voice.js';
 import crypto from 'node:crypto';
@@ -42,6 +42,7 @@ let config = { channels: [], bedtime: null, profiles: [] };
 let channels = [];
 let ratings = db.ratings.all(); // url -> { title, channelId, up, down, at }, kept in memory for quick checks
 const playlists = new Map(); // id -> playlist (+ builtFor)
+const pendingRefreshes = new Map();
 const building = new Map(); // id -> Promise
 let signoffs = []; // sign-off clips for bedtime
 
@@ -294,6 +295,25 @@ async function buildChannel(ch, { force = false, job = null } = {}) {
     job?.discard();
     pl = buildTapesChannel(ch);
   } else pl = await buildArchiveChannel(ch, force, job);
+  const previous = playlists.get(ch.id);
+  const pending = pendingRefreshes.get(ch.id);
+  if (pending) clearTimeout(pending);
+  pendingRefreshes.delete(ch.id);
+  if (!ch.type && previous?.length && pl.length && !ch.slotMinutes) {
+    const now = Date.now();
+    const plan = refreshPlan(previous, pl, now);
+    pl = plan.playlist;
+    if (plan.activateAt > now) {
+      const next = pl;
+      const timer = setTimeout(() => {
+        pendingRefreshes.delete(ch.id);
+        playlists.set(ch.id, next);
+      }, plan.activateAt - now);
+      timer.unref();
+      pendingRefreshes.set(ch.id, timer);
+      return previous;
+    }
+  }
   playlists.set(ch.id, pl);
   return pl;
 }
@@ -580,6 +600,8 @@ async function removeChannel(id) {
   if (i < 0) return false;
   list.splice(i, 1);
   await fs.writeFile(channelsFile, JSON.stringify(raw, null, 2));
+  clearTimeout(pendingRefreshes.get(id));
+  pendingRefreshes.delete(id);
   playlists.delete(id);
   await loadChannels();
   return true;
