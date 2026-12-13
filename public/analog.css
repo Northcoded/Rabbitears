@@ -26,3 +26,6 @@
 @keyframes analog-track{0%{top:85%;opacity:.25}100%{top:-5%;opacity:0}}
 .tv.crt.wobble video{animation:none}
 @media(prefers-reduced-motion:reduce){.tv.crt .crt-overlay .track,.tv.crt.wobble video,.tv.flipping .static{animation:none!important}.static,.static.on.ghost{transition:none}}
+
+.analog-station{font-size:clamp(15px,1.8vw,26px);max-width:55vw;margin-top:5px}.analog-station:empty{display:none}.standby-led{width:7px;height:7px;border-radius:50%;background:#a83527;box-shadow:0 0 8px #d54a32;position:absolute;bottom:3vh;right:3vw}.standby-clock{font-size:clamp(26px,5vw,64px);color:#bcb5a6;line-height:1}.standby-message{color:#a39b8f;text-align:center;padding:0 12px;font-size:clamp(13px,2vw,19px)}.signoff-station{font-size:clamp(14px,2vw,24px);letter-spacing:.12em}.signoff-message{font-size:clamp(12px,1.6vw,20px);color:#d4d7d0}.offair-plate{gap:3px}.offair-big{font-size:clamp(24px,4vw,56px)}
+@media(max-height:500px){.standby-clock,.standby-message{display:none}}
