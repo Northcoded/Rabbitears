@@ -4,6 +4,7 @@ const LINKS = [
   ['/remote', 'Remote'],
   ['/remote#ondemand', 'On Demand'],
   ['/status', 'Behind the Scenes'],
+  ['/studio.html', 'Studio'],
   ['/settings', 'Settings'],
   ['/', 'Watch here'],
 ];
