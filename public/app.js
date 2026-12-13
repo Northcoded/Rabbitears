@@ -31,6 +31,7 @@ const state = {
   announcer: store.get('announcer') !== '0',
   bugs: store.get('bugs') !== '0',
   lastBlocks: {},
+  previousChannel: null,
   goodnightFor: 0,
   screenId: store.get('screen') || `tv-${Math.random().toString(36).slice(2, 8)}`,
   name: params.get('name') || store.get('name') || 'TV',
@@ -277,6 +278,7 @@ function showOsd(ms = 4000) {
   const ch = current();
   $('osd-num').textContent = ch ? (state.crt ? 'CH ' : '') + ch.num : '--';
   $('analog-clock').textContent = state.crt ? fmtClock(serverNow()) : '';
+  $('analog-station').textContent = state.crt && ch ? ch.name : '';
   $('osd-call').textContent = ch ? ch.call : '';
   const icon = $('osd-icon');
   if (ch?.icon) { icon.src = ch.icon; icon.hidden = false; } else icon.hidden = true;
@@ -611,6 +613,7 @@ async function tune(index, { quiet = false } = {}) {
   if (!n || !state.power) return;
   const nextIndex = ((index % n) + n) % n;
   if (nextIndex !== state.index || !quiet) state.failures = 0;
+  if (nextIndex !== state.index && current()?.type !== 'ondemand') state.previousChannel = current()?.id || null;
   state.index = nextIndex;
   state.shifted = false;
   const seq = ++state.tuneSeq;
@@ -660,6 +663,8 @@ async function tune(index, { quiet = false } = {}) {
     staticOff();
     $('offair').hidden = false;
     $('offair-until').textContent = `Back on at ${fmtClock(now.offAirUntil)}`;
+    $('signoff-station').textContent = ch.name;
+    $('signoff-message').textContent = ch.bedtime ? 'Sweet dreams. See you in the morning!' : 'Thank you for watching. Until tomorrow.';
     // Bedtime just started on a kids' channel: the announcer says goodnight first.
     if (ch.bedtime && isFreshOffAir(now) && state.goodnightFor !== now.offAirUntil) {
       state.goodnightFor = now.offAirUntil;
@@ -998,6 +1003,7 @@ async function loadChannels() {
 
 async function powerOn(profileId = state.profile) {
   if (state.power) return;
+  state.previousChannel = null;
   state.profile = profileId || '';
   store.set('profile', state.profile);
   $('power').hidden = true;
@@ -1039,6 +1045,7 @@ function finishPowerOff() {
   ['osd', 'onair', 'info'].forEach((id) => $(id).classList.remove('show'));
   profileSel = Math.max(0, state.profiles.findIndex((p) => p.id === state.profile));
   renderProfiles();
+  updateStandby();
   $('power').hidden = false;
   postState();
 }
@@ -1452,6 +1459,11 @@ function action(cmd, arg) {
     if (cmd === 'back' || cmd === 'guide') return closeGuide();
   }
   switch (cmd) {
+    case 'recall': {
+      const previous = state.previousChannel;
+      if (previous && state.channels.some(ch => ch.id === previous)) return tuneById(previous);
+      return toast('NO PREVIOUS CHANNEL', 1400);
+    }
     case 'up': return flip(1);
     case 'down': return flip(-1);
     case 'ondemand': sfx.select(); return openVod();
@@ -1508,7 +1520,7 @@ const KEYS = {
   ArrowDown: 'down', PageDown: 'down', ChannelDown: 'down',
   ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'ok', Escape: 'back', Backspace: 'back', BrowserBack: 'back',
-  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
+  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', z: 'recall', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
   l: 'live', r: 'tape', f: 'fullscreen', u: 'like', n: 'nope', v: 'facts', a: 'announcer', b: 'bug', d: 'ondemand', '+': 'volup', '=': 'volup', '-': 'voldown', o: 'power',
   MediaRewind: 'rewind', MediaFastForward: 'forward',
 };
@@ -1620,3 +1632,13 @@ function connectRemote() {
   postState();
   if (params.has('autostart')) powerOn(params.get('profile') ?? state.profile);
 })();
+
+// A quiet clock and seasonal greeting on the standby screen, never over a programme.
+function updateStandby() {
+  const d = new Date(serverNow());
+  $('standby-clock').textContent = fmtClock(d.getTime());
+  const m=d.getMonth(), day=d.getDate();
+  $('standby-message').textContent = m===11 && day===25 ? 'Merry Christmas from Rabbit Ears' : m===11 && day===24 ? 'Christmas Eve · Something wonderful is on tonight' : m===9 && day===31 ? 'Happy Halloween · Stay tuned' : m===0 && day===1 ? 'Happy New Year' : 'Good television. Good memories.';
+}
+updateStandby();
+setInterval(()=>{if(!state.power)updateStandby()},15000);
