@@ -603,7 +603,9 @@ function retuneAt(ms, seq) {
 async function tune(index, { quiet = false } = {}) {
   const n = state.channels.length;
   if (!n || !state.power) return;
-  state.index = ((index % n) + n) % n;
+  const nextIndex = ((index % n) + n) % n;
+  if (nextIndex !== state.index || !quiet) state.failures = 0;
+  state.index = nextIndex;
   state.shifted = false;
   const seq = ++state.tuneSeq;
   const ch = current();
@@ -732,14 +734,16 @@ video.addEventListener('error', () => {
   staticOn();
   noSignal('Signal lost');
   const cur = state.now?.current;
-  const delay = state.failures < 3 || !cur ? 4000 : Math.max(4000, cur.endMs - serverNow() + 500);
+  const backoff = Math.min(60000, 2000 * 2 ** Math.min(state.failures, 5));
+  const untilBoundary = cur?.endMs ? Math.max(1000, cur.endMs - serverNow() + 500) : backoff;
+  const delay = Math.min(backoff, untilBoundary);
   setTimeout(() => seq === state.tuneSeq && tune(state.index, { quiet: true }), delay);
 });
 // Stalled tapes: if nothing plays for a while, re-sync.
 let lastTime = 0;
 let stuckFor = 0;
 setInterval(() => {
-  if (state.vod || !state.now?.current || video.paused || state.guideOpen || !video.getAttribute('src')) return;
+  if (!state.power || state.shifted || state.vod || !state.now?.current || video.paused || state.guideOpen || !video.getAttribute('src')) { stuckFor = 0; lastTime = video.currentTime; return; }
   if (video.currentTime === lastTime) stuckFor += 5;
   else stuckFor = 0;
   lastTime = video.currentTime;
