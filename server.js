@@ -295,7 +295,7 @@ async function buildChannel(ch, { force = false, job = null } = {}) {
     job?.discard();
     pl = buildTapesChannel(ch);
   } else pl = await buildArchiveChannel(ch, force, job);
-  const previous = playlists.get(ch.id);
+  const previous = playlists.get(ch.id) || (!ch.type && !ch.slotMinutes ? db.kv.get(`broadcast:${ch.id}`) : null);
   const pending = pendingRefreshes.get(ch.id);
   if (pending) clearTimeout(pending);
   pendingRefreshes.delete(ch.id);
@@ -308,13 +308,16 @@ async function buildChannel(ch, { force = false, job = null } = {}) {
       const timer = setTimeout(() => {
         pendingRefreshes.delete(ch.id);
         playlists.set(ch.id, next);
+        db.kv.set(`broadcast:${ch.id}`, next);
       }, plan.activateAt - now);
       timer.unref();
       pendingRefreshes.set(ch.id, timer);
+      playlists.set(ch.id, previous);
       return previous;
     }
   }
   playlists.set(ch.id, pl);
+  if (!ch.type && !ch.slotMinutes) db.kv.set(`broadcast:${ch.id}`, pl);
   return pl;
 }
 
@@ -603,6 +606,7 @@ async function removeChannel(id) {
   clearTimeout(pendingRefreshes.get(id));
   pendingRefreshes.delete(id);
   playlists.delete(id);
+  db.kv.set(`broadcast:${id}`, null);
   await loadChannels();
   return true;
 }
