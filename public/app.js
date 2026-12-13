@@ -25,7 +25,8 @@ const state = {
   digits: '',
   failures: 0,
   shifted: false, // VCR: watching behind live
-  crt: store.get('crt') === '1',
+  crt: store.get('crt', '1') === '1',
+  analogPreset: ['woodgrain','classic','flat'].includes(store.get('analogPreset')) ? store.get('analogPreset') : 'classic',
   facts: store.get('facts') === '1',
   announcer: store.get('announcer') !== '0',
   bugs: store.get('bugs') !== '0',
@@ -176,10 +177,14 @@ const sfx = {
   },
 };
 
+let noiseFrame = 0;
 function drawStatic() {
   const d = img.data;
+  const width = staticCanvas.width;
+  const band = (noiseFrame++ * 3) % staticCanvas.height;
   for (let i = 0; i < d.length; i += 4) {
-    const v = (Math.random() * 255) | 0;
+    const row = Math.floor(i / 4 / width);
+    const v = Math.min(255, Math.max(0, (Math.random() * 190 + 25 + (Math.abs(row-band)<3 ? 35 : 0)) | 0));
     d[i] = d[i + 1] = d[i + 2] = v;
     d[i + 3] = 255;
   }
@@ -189,7 +194,7 @@ function drawStatic() {
 function staticOn() {
   staticCanvas.classList.add('on');
   if (!staticRaf) drawStatic();
-  if (audio && !hiss && !video.muted) {
+  if (audio && state.sounds && !hiss && !video.muted && video.volume > 0) {
     const buf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
@@ -198,7 +203,7 @@ function staticOn() {
     src.loop = true;
     const gain = audio.createGain();
     gain.gain.setValueAtTime(0.0001, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.05 * Math.max(0.05, video.volume), audio.currentTime + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.025 * Math.max(0.05, video.volume), audio.currentTime + 0.06);
     src.connect(gain).connect(audio.destination);
     src.start();
     hiss = src;
@@ -270,7 +275,8 @@ function toast(text, ms = 3000) {
 }
 function showOsd(ms = 4000) {
   const ch = current();
-  $('osd-num').textContent = ch ? ch.num : '--';
+  $('osd-num').textContent = ch ? (state.crt ? 'CH ' : '') + ch.num : '--';
+  $('analog-clock').textContent = state.crt ? fmtClock(serverNow()) : '';
   $('osd-call').textContent = ch ? ch.call : '';
   const icon = $('osd-icon');
   if (ch?.icon) { icon.src = ch.icon; icon.hidden = false; } else icon.hidden = true;
@@ -815,11 +821,13 @@ async function tapeIt() {
 // ---------- CRT ----------
 function applyCrt() {
   tvEl.classList.toggle('crt', state.crt);
+  tvEl.dataset.analog = state.analogPreset;
+  store.set('analogPreset', state.analogPreset);
   store.set('crt', state.crt ? '1' : '0');
 }
 (function wobbleLoop() {
   setTimeout(() => {
-    if (state.crt && Math.random() < 0.6) {
+    if (state.power && state.crt && !state.guideOpen && !state.vod && !video.paused && !matchMedia('(prefers-reduced-motion: reduce)').matches && Math.random() < (state.analogPreset === 'woodgrain' ? 0.45 : state.analogPreset === 'classic' ? 0.15 : 0.02)) {
       tvEl.classList.add('wobble');
       setTimeout(() => tvEl.classList.remove('wobble'), 1300);
     }
@@ -1457,6 +1465,14 @@ function action(cmd, arg) {
     case 'volup': return setVolume(0.05);
     case 'voldown': return setVolume(-0.05);
     case 'power': return powerOff();
+    case 'analog': {
+      const modes = ['woodgrain','classic','flat','digital'];
+      const next = modes[(modes.indexOf(state.crt ? state.analogPreset : 'digital') + 1) % modes.length];
+      state.crt = next !== 'digital';
+      if (state.crt) state.analogPreset = next;
+      applyCrt();
+      return toast(({woodgrain:'1985 · WOODGRAIN',classic:'1995 · CLASSIC CRT',flat:'2003 · FLAT TUBE',digital:'CLEAN DIGITAL'})[next],2200);
+    }
     case 'crt': state.crt = !state.crt; applyCrt(); return toast(state.crt ? 'CRT ON' : 'CRT OFF', 1200);
     case 'pause': return vcrPause();
     case 'rewind':
@@ -1492,7 +1508,7 @@ const KEYS = {
   ArrowDown: 'down', PageDown: 'down', ChannelDown: 'down',
   ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'ok', Escape: 'back', Backspace: 'back', BrowserBack: 'back',
-  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
+  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
   l: 'live', r: 'tape', f: 'fullscreen', u: 'like', n: 'nope', v: 'facts', a: 'announcer', b: 'bug', d: 'ondemand', '+': 'volup', '=': 'volup', '-': 'voldown', o: 'power',
   MediaRewind: 'rewind', MediaFastForward: 'forward',
 };
