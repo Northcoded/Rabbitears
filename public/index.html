@@ -33,7 +33,7 @@
       <i style="background:#c0c0c0"></i><i style="background:#c0c000"></i><i style="background:#00c0c0"></i><i style="background:#00c000"></i><i style="background:#c000c0"></i><i style="background:#c00000"></i><i style="background:#0000c0"></i>
     </div>
     <div class="offair-plate">
-      <div class="mono offair-big">Off the air</div>
+      <div id="signoff-station" class="signoff-station"></div><div class="mono offair-big">Off the air</div><div id="signoff-message" class="signoff-message"></div>
       <div id="offair-until" class="offair-small"></div>
     </div>
   </section>
@@ -122,7 +122,7 @@
 
   <div id="osd" class="osd fade" aria-live="polite">
     <div class="osd-row"><img id="osd-icon" class="osd-icon" alt="" hidden><div id="osd-num" class="osd-num">--</div></div>
-    <div id="osd-call" class="osd-call"></div><div id="analog-clock" class="analog-clock"></div>
+    <div id="osd-call" class="osd-call"></div><div id="analog-clock" class="analog-clock"></div><div id="analog-station" class="analog-station"></div>
   </div>
 
   <section id="info" class="info fade" aria-live="polite">
@@ -168,13 +168,13 @@
   </section>
 
   <div id="power" class="power">
-    <div class="power-name">Rabbit Ears</div>
+    <div class="power-name">Rabbit Ears</div><div class="standby-led" aria-hidden="true"></div><div id="standby-clock" class="standby-clock mono"></div><div id="standby-message" class="standby-message"></div>
     <div id="profiles" class="profiles"></div>
     <div id="pin" class="pin" hidden>
       <div class="dim">Enter PIN for <span id="pin-name"></span></div>
       <div id="pin-dots" class="mono pin-dots">· · · ·</div>
     </div>
-    <div id="power-hint" class="dim">or press any key · C: CRT · X: TV style</div>
+    <div id="power-hint" class="dim">or press any key · C: CRT · X: TV style · Z: Last channel</div>
     <div class="power-links"><a href="/remote">Use this phone as a remote</a><a href="/home">Home</a></div>
     <a class="power-home" href="/home">Home · Remote · On Demand · Settings</a>
   </div>
