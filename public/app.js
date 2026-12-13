@@ -32,6 +32,7 @@ const state = {
   bugs: store.get('bugs') !== '0',
   lastBlocks: {},
   previousChannel: null,
+  sleepUntil: 0,
   picture: { warmth: Number(store.get('picture.warmth', '0')), scan: Number(store.get('picture.scan', '100')), softness: Number(store.get('picture.softness', '100')), sound: store.get('picture.sound','1') === '1' },
   goodnightFor: 0,
   screenId: store.get('screen') || `tv-${Math.random().toString(36).slice(2, 8)}`,
@@ -1029,6 +1030,8 @@ async function powerOn(profileId = state.profile) {
 }
 function powerOff() {
   if (!state.power) return;
+  clearTimeout(timers.sleep); clearTimeout(timers.sleepWarning); state.sleepUntil=0; state.sleepMinutes=0;
+  $('tv-service').close();
   state.power = false;
   state.tuneSeq++;
   sfx.powerOff();
@@ -1462,6 +1465,12 @@ function action(cmd, arg) {
     if (cmd === 'back' || cmd === 'guide') return closeGuide();
   }
   switch (cmd) {
+    case 'sleep': return cycleSleep();
+    case 'surprise': {
+      const choices=state.channels.map((ch,i)=>({ch,i})).filter(({ch,i})=>i!==state.index && (!ch.type || ch.type==='station' || ch.type==='archive'));
+      if(!choices.length)return toast('NO OTHER CHANNELS',1500);
+      return tune(choices[Math.floor(Math.random()*choices.length)].i);
+    }
     case 'service': return openService();
     case 'recall': {
       const previous = state.previousChannel;
@@ -1524,7 +1533,7 @@ const KEYS = {
   ArrowDown: 'down', PageDown: 'down', ChannelDown: 'down',
   ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'ok', Escape: 'back', Backspace: 'back', BrowserBack: 'back',
-  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', z: 'recall', t: 'service', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
+  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', z: 'recall', t: 'service', s: 'sleep', j: 'surprise', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
   l: 'live', r: 'tape', f: 'fullscreen', u: 'like', n: 'nope', v: 'facts', a: 'announcer', b: 'bug', d: 'ondemand', '+': 'volup', '=': 'volup', '-': 'voldown', o: 'power',
   MediaRewind: 'rewind', MediaFastForward: 'forward',
 };
@@ -1670,3 +1679,12 @@ for(const k of ['warmth','scan','softness','sound']){
  });
 }
 $('picture-reset').addEventListener('click',()=>{for(const [k,v] of Object.entries({warmth:0,scan:100,softness:100,sound:true})){const el=$('picture-'+k);if(k==='sound')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));}});
+
+function cycleSleep(){
+ const options=[0,15,30,60,90,120];
+ const next=options[(options.indexOf(state.sleepMinutes||0)+1)%options.length];
+ state.sleepMinutes=next; clearTimeout(timers.sleep);clearTimeout(timers.sleepWarning);
+ state.sleepUntil=next?Date.now()+next*60000:0;
+ if(next){timers.sleepWarning=setTimeout(()=>{if(state.power)toast('SLEEP · TV OFF IN 1 MIN',5000)},(next-1)*60000);timers.sleep=setTimeout(()=>{state.sleepMinutes=0;if(state.power)action('power')},next*60000);}
+ toast(next?'SLEEP · '+next+' MIN':'SLEEP OFF',2200);
+}
