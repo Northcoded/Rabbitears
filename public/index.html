@@ -174,11 +174,12 @@
       <div class="dim">Enter PIN for <span id="pin-name"></span></div>
       <div id="pin-dots" class="mono pin-dots">· · · ·</div>
     </div>
-    <div id="power-hint" class="dim">or press any key · C: CRT · X: TV style · Z: Last channel</div>
+    <div id="power-hint" class="dim">or press any key · C: CRT · X: TV style · Z: Last channel · T: TV setup</div>
     <div class="power-links"><a href="/remote">Use this phone as a remote</a><a href="/home">Home</a></div>
     <a class="power-home" href="/home">Home · Remote · On Demand · Settings</a>
   </div>
 </main>
 <script type="module" src="/app.js"></script>
+<dialog id="tv-service" class="tv-service"><form method="dialog"><h2>TV SETUP</h2><p>PICTURE / SOUND</p><label>Warmth <input id="picture-warmth" type="range" min="0" max="30"></label><label>Scanlines <input id="picture-scan" type="range" min="0" max="150"></label><label>Softness <input id="picture-softness" type="range" min="0" max="200"></label><label>TV sounds <input id="picture-sound" type="checkbox"></label><div><button type="button" id="picture-reset">Factory reset</button> <button>Done</button></div></form></dialog>
 </body>
 </html>
