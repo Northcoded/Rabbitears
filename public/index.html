@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&family=VT323&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/analog.css">
 </head>
 <body>
 <main id="tv" class="tv">
@@ -121,7 +122,7 @@
 
   <div id="osd" class="osd fade" aria-live="polite">
     <div class="osd-row"><img id="osd-icon" class="osd-icon" alt="" hidden><div id="osd-num" class="osd-num">--</div></div>
-    <div id="osd-call" class="osd-call"></div>
+    <div id="osd-call" class="osd-call"></div><div id="analog-clock" class="analog-clock"></div>
   </div>
 
   <section id="info" class="info fade" aria-live="polite">
@@ -173,7 +174,7 @@
       <div class="dim">Enter PIN for <span id="pin-name"></span></div>
       <div id="pin-dots" class="mono pin-dots">· · · ·</div>
     </div>
-    <div id="power-hint" class="dim">or press any key</div>
+    <div id="power-hint" class="dim">or press any key · C: CRT · X: TV style</div>
     <div class="power-links"><a href="/remote">Use this phone as a remote</a><a href="/home">Home</a></div>
     <a class="power-home" href="/home">Home · Remote · On Demand · Settings</a>
   </div>
