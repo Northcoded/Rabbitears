@@ -32,6 +32,7 @@ const state = {
   bugs: store.get('bugs') !== '0',
   lastBlocks: {},
   previousChannel: null,
+  picture: { warmth: Number(store.get('picture.warmth', '0')), scan: Number(store.get('picture.scan', '100')), softness: Number(store.get('picture.softness', '100')), sound: store.get('picture.sound','1') === '1' },
   goodnightFor: 0,
   screenId: store.get('screen') || `tv-${Math.random().toString(36).slice(2, 8)}`,
   name: params.get('name') || store.get('name') || 'TV',
@@ -827,6 +828,7 @@ async function tapeIt() {
 function applyCrt() {
   tvEl.classList.toggle('crt', state.crt);
   tvEl.dataset.analog = state.analogPreset;
+  applyPicture();
   store.set('analogPreset', state.analogPreset);
   store.set('crt', state.crt ? '1' : '0');
 }
@@ -1163,6 +1165,7 @@ function tapeBox(it, i) {
       ${it.channel ? `<span class="badge mono">${esc(it.channel.num)}</span>` : ''}
       ${it.position ? `<span class="sticker">${mins(it.position)} min in</span>` : ''}
       <span class="cover-title">${esc(it.title)}</span>
+      <span class="rental-label">${it.position ? "BE KIND · REWIND" : "VHS · HOME VIDEO"}</span>
     </div></button>`;
 }
 
@@ -1459,6 +1462,7 @@ function action(cmd, arg) {
     if (cmd === 'back' || cmd === 'guide') return closeGuide();
   }
   switch (cmd) {
+    case 'service': return openService();
     case 'recall': {
       const previous = state.previousChannel;
       if (previous && state.channels.some(ch => ch.id === previous)) return tuneById(previous);
@@ -1520,11 +1524,12 @@ const KEYS = {
   ArrowDown: 'down', PageDown: 'down', ChannelDown: 'down',
   ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'ok', Escape: 'back', Backspace: 'back', BrowserBack: 'back',
-  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', z: 'recall', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
+  g: 'guide', i: 'info', ' ': 'info', m: 'mute', c: 'crt', x: 'analog', z: 'recall', t: 'service', p: 'pause', k: 'pause', MediaPlayPause: 'pause',
   l: 'live', r: 'tape', f: 'fullscreen', u: 'like', n: 'nope', v: 'facts', a: 'announcer', b: 'bug', d: 'ondemand', '+': 'volup', '=': 'volup', '-': 'voldown', o: 'power',
   MediaRewind: 'rewind', MediaFastForward: 'forward',
 };
 document.addEventListener('keydown', (e) => {
+  if ($('tv-service').open) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (/^[0-9]$/.test(k)) action('digit', k);
   else if (KEYS[k]) action(KEYS[k]);
@@ -1642,3 +1647,26 @@ function updateStandby() {
 }
 updateStandby();
 setInterval(()=>{if(!state.power)updateStandby()},15000);
+
+function applyPicture(){
+ const p=state.picture;
+ const safe=(n,d,max)=>Number.isFinite(n)?Math.max(0,Math.min(max,n)):d;
+ tvEl.style.setProperty('--user-warm',safe(p.warmth,0,30)/100);
+ tvEl.style.setProperty('--user-scan',safe(p.scan,100,150)/100);
+ tvEl.style.setProperty('--user-soft',safe(p.softness,100,200)/100);
+ state.sounds=p.sound;
+}
+function openService(){
+ const d=$('tv-service');
+ if(d.open)return;
+ for(const k of ['warmth','scan','softness']) $('picture-'+k).value=state.picture[k];
+ $('picture-sound').checked=state.picture.sound;
+ d.showModal();
+}
+for(const k of ['warmth','scan','softness','sound']){
+ $('picture-'+k).addEventListener('input',e=>{
+ state.picture[k]=k==='sound'?e.target.checked:Number(e.target.value);
+ store.set('picture.'+k,k==='sound'?(state.picture[k]?'1':'0'):state.picture[k]);applyPicture();
+ });
+}
+$('picture-reset').addEventListener('click',()=>{for(const [k,v] of Object.entries({warmth:0,scan:100,softness:100,sound:true})){const el=$('picture-'+k);if(k==='sound')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));}});
