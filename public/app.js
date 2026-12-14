@@ -517,7 +517,7 @@ async function startCableGuide(now, seq) {
     .map((r) => {
       const cur = r.slots.find((s) => s.startMs <= t && s.endMs > t);
       const nxt = r.slots.find((s) => s.startMs > t);
-      const title = cur ? cur.title : r.type === 'tapes' ? 'Nothing taped yet' : r.name;
+      const title = cur ? cur.title : r.guideError ? 'Listings temporarily unavailable' : r.type === 'tapes' ? 'Nothing taped yet' : r.name;
       return `<div class="cg-row"><div class="n">${esc(r.num)}${r.icon ? `<img src="${esc(r.icon)}" alt="">` : `<small>${esc(r.call)}</small>`}</div><div class="t">${esc(title)}</div>
         <div class="nx">${cur?.kind === 'offair' ? `Back on at <span class="mono">${fmtClock(cur.endMs)}</span>` : nxt ? `<span class="mono">${fmtClock(nxt.startMs)}</span>${esc(nxt.title)}` : ''}</div></div>`;
     })
@@ -944,6 +944,8 @@ async function openGuide() {
   state.guideOpen = true;
   state.guideRows = [];
   $('grid-rows').textContent = 'Loading programme guide…';
+  $('guide-title').textContent = 'Programme guide';
+  $('guide-blurb').textContent = '';
   sfx.select();
   state.guideSel = state.index;
   state.guideTime = serverNow();
@@ -965,7 +967,7 @@ async function openGuide() {
   if (!state.guideOpen || request !== guideRequest) return;
   if (status !== 200 || !Array.isArray(body.rows)) { $('grid-rows').textContent = 'Guide unavailable. Close and reopen to retry.'; return; }
   if (!body.rows.length) { $('grid-rows').textContent = 'No stations available yet.'; return; }
-  state.guideRows = body.rows || [];
+  state.guideRows = body.rows.map(row => ({ ...row, slots: Array.isArray(row.slots) ? row.slots : [] }));
   state.guideSel = Math.max(0,state.guideRows.findIndex(r=>r.id===current()?.id));
   renderGuide(from, to);
 }
