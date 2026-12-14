@@ -57,3 +57,19 @@
 #tv .guide-controls button:last-child{background:#344c70;color:#fff}
 #tv.guide-open :is(.osd,.onair,.info,.vcr,.analog-clock){visibility:hidden}
 @media(max-width:700px){#tv .guide{padding:calc(16px + env(safe-area-inset-top)) 12px 12px;gap:12px}#tv.guide-open video{top:calc(16px + env(safe-area-inset-top))}#tv .guide-top{gap:12px}}
+
+/* Station art direction: a shared broadcast system, distinct personalities. */
+.tv{--station-ink:#e8f0ff;--station-accent:#8eb8ef;--station-bg:#14233c;--station-glow:#416a9b}
+.tv[data-station="ytv"]{--station-accent:#c6f75c;--station-bg:#24183e;--station-glow:#7145ad}
+.tv[data-station="much"]{--station-accent:#ff7765;--station-bg:#211d24;--station-glow:#753a44}
+.tv[data-station="teletoon"]{--station-accent:#ffb650;--station-bg:#16364b;--station-glow:#267f92}
+.tv[data-station="local"]{--station-accent:#f5d68b;--station-bg:#14274b;--station-glow:#34578a}
+.tv[data-station="weather"]{--station-accent:#8ce7dc;--station-bg:#102c43;--station-glow:#226a80}
+#tv .nosignal:not([hidden]),#tv .upnext:not([hidden]){background:radial-gradient(ellipse at 80% 12%,var(--station-glow),transparent 65%),linear-gradient(145deg,var(--station-bg),#090f1c);color:var(--station-ink)}
+#tv .nosignal-title,#tv .upnext .eyebrow,#tv .upnext-time{color:var(--station-accent)}
+#tv .nosignal-title{letter-spacing:-.025em;font-weight:700}
+#tv .nosignal-msg{opacity:.86}
+#tv .guide-controls button:focus-visible{outline:3px solid white;outline-offset:4px}
+#tv .guide .slot{cursor:pointer}
+#tv .guide .slot.picked{transition:background .12s ease,box-shadow .12s ease}
+@media(prefers-reduced-motion:reduce){#tv .guide .slot{transition:none}}
