@@ -64,7 +64,7 @@ function fmtMmSs(sec) {
 }
 
 async function api(path, opts) {
-  const res = await fetch(path, opts);
+  const res = await fetch(path, { ...opts, signal: opts?.signal || AbortSignal.timeout(15000) });
   const body = await res.json().catch(() => ({}));
   if (body.serverTime) state.skew = body.serverTime - Date.now();
   return { status: res.status, body };
@@ -635,9 +635,17 @@ function prepareChannels(ids) {
     }
   }, 450);
 }
+let surfDirection = 1;
 function warmNeighbours() {
   const n = state.channels.length;
-  if (n > 1) prepareChannels([state.channels[(state.index+1)%n]?.id,state.channels[(state.index+n-1)%n]?.id]);
+  if (n < 2) return;
+  const adjacent = d => {
+    for(let k=1;k<n;k++) {
+      const ch=state.channels[(state.index+d*k+n*2)%n];
+      if(ch && !['ondemand','weather','cableguide','tapes'].includes(ch.type)) return ch.id;
+    }
+  };
+  prepareChannels([adjacent(surfDirection),adjacent(-surfDirection)]);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearWarm(); else if (state.power) warmNeighbours(); });
 
@@ -714,7 +722,7 @@ async function tune(index, { quiet = false } = {}) {
   let res;
   try {
     const cached = warm.get(warmKey(ch.id));
-    res = !quiet && warmValid(cached) ? cached.response : await api(`/api/channels/${encodeURIComponent(ch.id)}/now${profileQuery()}`);
+    res = !quiet && warmValid(cached) ? cached.response : await api(`/api/channels/${encodeURIComponent(ch.id)}/now${profileQuery()}`, {signal: AbortSignal.timeout(8000)});
   } catch {
     res = { status: 0, body: {} };
   }
@@ -1193,6 +1201,7 @@ function finishPowerOff() {
 
 // Channel up/down skips the On Demand channel (get there with 00, D or the guide).
 function flip(d) {
+  surfDirection = d < 0 ? -1 : 1;
   const n = state.channels.length;
   let i = state.index;
   for (let k = 0; k < n; k++) {
