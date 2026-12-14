@@ -712,7 +712,7 @@ function forecastScript(w) {
 
 // ---------- announcer ----------
 const lineCache = new Map();
-async function announce(prompt, { raw = false } = {}) {
+async function announce(prompt, { raw = false, style = 'classic' } = {}) {
   let line = raw ? prompt : lineCache.get(prompt);
   const job = line ? null : jobs.make('announcer', `Announcer: ${prompt.slice(0, 60)}`);
   if (!line) {
@@ -730,14 +730,14 @@ async function announce(prompt, { raw = false } = {}) {
   if (voiceAvailable()) {
     try {
       job?.step('Piper recording it');
-      const { id } = await speak(line, voiceDir);
+      const { id } = await speak(line, voiceDir, style);
       audio = `/api/voice/${id}.wav`;
     } catch (err) {
       console.warn(`[voice] ${err.message}`);
     }
   }
   job?.finish(`“${line}”`);
-  return { text: line, audio };
+  return { text: line, audio, style };
 }
 const spokenTime = (ms) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, hour: 'numeric', minute: '2-digit' }).format(new Date(ms)).replace(':00', '').replace(/\s?[ap]\.?m\.?/i, '');
@@ -1381,6 +1381,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     // The announcer: a line for an Up Next card, a block change or bedtime.
+    if (a === 'voice-audition' && req.method === 'GET') {
+      const style = url.searchParams.get('style') || 'classic';
+      const samples = { classic: 'And now, back to our feature presentation.', quiet: 'Still awake? I thought so.', deadpan: 'Well. That commercial was certainly something.', lively: 'Saturday morning. Back to the cartoons!', relaxed: 'Righto, mate. Back to Crocodile Dundee.' };
+      if (!Object.hasOwn(samples, style)) return send(res, 400, { error: 'Unknown performance' });
+      return send(res, 200, await announce(samples[style], { raw: true, style }));
+    }
     if (a === 'announce') {
       if (config.announcer?.enabled === false) return send(res, 200, { text: '', audio: null });
       const ch = channels.find((x) => x.id === url.searchParams.get('channelId'));
@@ -1403,7 +1409,9 @@ const server = http.createServer(async (req, res) => {
         prompt = `That's all for tonight on ${ch.name}. Goodnight${names.length ? `, ${names.join(' and ')}` : ', kids'}! Sleep tight, and we'll see you in the morning.`;
       }
       if (!prompt) return send(res, 200, { text: '', audio: null });
-      return send(res, 200, await announce(prompt));
+      const context = (ch.name + ' ' + (n.current?.nextTitle || '')).toLowerCase();
+      const style = kind === 'goodnight' || /horror|thriller/.test(context) ? 'quiet' : /cartoon|teletoon|ytv/.test(context) ? 'lively' : /muchmusic|dundee|music/.test(context) ? 'relaxed' : 'classic';
+      return send(res, 200, await announce(prompt, { style }));
     }
     if (a === 'voice' && b && /^[0-9a-f]{16}\.wav$/.test(b)) {
       try {
