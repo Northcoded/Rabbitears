@@ -92,3 +92,5 @@
 #upnext:not([hidden]) .upnext-title{animation:continuity-in .45s .08s ease-out both}
 @keyframes continuity-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#upnext:not([hidden]) .continuity-brand,#upnext:not([hidden]) .upnext-title{animation:none}}
+
+#tv .guide .grid{flex:1;min-height:0}#tv .guide .grid-rows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}#tv.guide-open .guide{z-index:10}#tv.guide-open video{z-index:11;pointer-events:none}
