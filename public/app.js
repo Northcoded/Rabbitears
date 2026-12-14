@@ -475,6 +475,7 @@ async function announce(kind, seq, { after } = {}) {
   if (!state.announcer || video.muted || !state.power) return after?.();
   // Never speak over programme dialogue. Only use dedicated continuity cards.
   if (kind === 'block') return after?.();
+  if (kind === 'upnext' && Date.now()-lastRemark < 120000) return after?.();
   const started = performance.now();
   const { body } = await api(`/api/announce?channelId=${encodeURIComponent(current().id)}&kind=${kind}${state.profile ? `&profile=${encodeURIComponent(state.profile)}` : ''}`, {signal: AbortSignal.timeout(6500)}).catch(() => ({ body: {} }));
   if (seq !== state.tuneSeq || !state.power) return;
@@ -924,9 +925,11 @@ function applyCrt() {
 // ---------- guide ----------
 $('guide-watch')?.addEventListener('click', guideWatch);
 $('guide-close')?.addEventListener('click', closeGuide);
+async let guideRequest = 0;
 async function openGuide() {
   if (!state.power) return;
   loadChannels(); // pick up channels made from the phone
+  const request = ++guideRequest;
   state.guideOpen = true;
   state.guideRows = [];
   $('grid-rows').textContent = 'Loading programme guide…';
@@ -947,8 +950,10 @@ async function openGuide() {
     times.appendChild(d);
   }
   const q = state.profile ? `&profile=${encodeURIComponent(state.profile)}` : '';
-  const { body } = await api(`/api/guide?from=${from}&to=${to}${q}`).catch(() => ({ body: { rows: [] } }));
-  if (!state.guideOpen) return;
+  const { status, body } = await api(`/api/guide?from=${from}&to=${to}${q}`, {signal: AbortSignal.timeout(10000)}).catch(() => ({ status: 0, body: {} }));
+  if (!state.guideOpen || request !== guideRequest) return;
+  if (status !== 200 || !Array.isArray(body.rows)) { $('grid-rows').textContent = 'Guide unavailable. Close and reopen to retry.'; return; }
+  if (!body.rows.length) { $('grid-rows').textContent = 'No stations available yet.'; return; }
   state.guideRows = body.rows || [];
   state.guideSel = Math.max(0,state.guideRows.findIndex(r=>r.id===current()?.id));
   renderGuide(from, to);
@@ -1039,6 +1044,7 @@ function moveGuideTime(d) {
   renderGuide(...state.guideRange);
 }
 function closeGuide() {
+  guideRequest++;
   state.guideOpen = false;
   $('guide').hidden = true;
   tvEl.classList.remove('guide-open');
@@ -1110,7 +1116,10 @@ async function loadChannels({ announceLaunch = false } = {}) {
     state.channels = body.channels;
     const i = state.channels.findIndex(c => c.id === was);
     if (i >= 0) state.index = i;
-    else state.index = Math.min(state.index, Math.max(0, state.channels.length - 1));
+    else {
+      state.index = Math.min(state.index, Math.max(0, state.channels.length - 1));
+      if (was && announceLaunch && state.power && !state.vod) { clearWarm(); if (state.channels.length) tune(state.index); else { ++state.tuneSeq; stopBooth(); video.pause(); hideLayers(); noSignal('No stations available'); } }
+    }
     const launched = state.channels.filter(c => !known.has(c.id) && c.tapes > 0);
     if (announceLaunch && known.size && launched.length && state.power && !state.guideOpen && !state.vod && Date.now() - launchNoticeAt > 60000) {
       launchNoticeAt = Date.now();
@@ -1145,6 +1154,7 @@ async function powerOn(profileId = state.profile) {
   setTimeout(() => tvEl.classList.remove('powering-on'), 900);
   document.documentElement.requestFullscreen?.().catch(() => {});
   await loadChannels();
+  if (!state.power || state.profile !== (profileId || '')) return;
   const i = state.channels.findIndex((c) => c.id === store.get('channel'));
   state.index = i >= 0 ? i : 0;
   state.index = liveIndex();
@@ -1212,6 +1222,7 @@ function enterDigit(d) {
 function setVolume(d) {
   video.volume = Math.min(1, Math.max(0, Math.round((video.volume + d) * 20) / 20));
   video.muted = false;
+  booth.volume = video.volume * .85;
   showVolume();
   sfx.tick();
 }
@@ -1614,7 +1625,7 @@ function action(cmd, arg) {
     case 'guide': return openGuide();
     case 'info': showOsd(); return showInfo();
     case 'back': return state.shifted ? goLive() : ['osd', 'onair', 'info'].forEach((id) => $(id).classList.remove('show'));
-    case 'mute': video.muted = !video.muted; return showVolume();
+    case 'mute': video.muted = !video.muted; if (video.muted) stopBooth(); return showVolume();
     case 'volup': return setVolume(0.05);
     case 'voldown': return setVolume(-0.05);
     case 'power': return powerOff();
