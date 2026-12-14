@@ -74,14 +74,12 @@
 #tv .guide .slot.picked{transition:background .12s ease,box-shadow .12s ease}
 @media(prefers-reduced-motion:reduce){#tv .guide .slot{transition:none}}
 
-/* A little silent-cartoon visitor, never a permanent watermark. */
+/* Late-night station identity: no cartoon mascot. */
 .rabbit-launch[hidden],.rabbit-standby[hidden],.rabbit-credit[hidden]{display:none!important}
-.rabbit-launch{position:absolute;z-index:30;top:5%;right:4%;display:flex;align-items:center;gap:12px;max-width:min(360px,85vw);padding:10px 20px 10px 8px;background:#f5e7cc;color:#292522;border:2px solid #292522;border-radius:16px;box-shadow:4px 5px 0 #29252280;pointer-events:none;animation:rabbit-arrive .48s cubic-bezier(.2,.8,.25,1.3) both}
-.rabbit-launch img{width:74px;height:74px;animation:rabbit-hop .65s .25s ease-in-out both}
-.rabbit-launch small,.rabbit-launch strong{display:block}.rabbit-launch small{font-size:11px;letter-spacing:.13em;font-weight:700}.rabbit-launch strong{font-size:clamp(16px,2vw,24px);line-height:1.15}
-.rabbit-standby{width:clamp(60px,12vh,120px);opacity:.75;animation:rabbit-breathe 4s ease-in-out infinite;transform-origin:50% 95%}
+.rabbit-launch{position:absolute;z-index:30;top:5%;right:4%;display:flex;align-items:center;gap:14px;max-width:min(360px,85vw);padding:10px 20px 10px 10px;background:#191716f2;color:#e7dfd0;border:1px solid #675449;border-radius:6px;box-shadow:0 8px 30px #0008;pointer-events:none;animation:station-reveal .4s ease-out both}
+.rabbit-launch img{width:64px;height:64px}
+.rabbit-launch small,.rabbit-launch strong{display:block}.rabbit-launch small{font-size:10px;letter-spacing:.17em;color:#b6a48e}.rabbit-launch strong{font-size:clamp(16px,2vw,24px);line-height:1.2}
+.rabbit-standby{width:clamp(80px,16vh,150px);opacity:.85}
 .rabbit-credit{font-size:12px;opacity:.65;letter-spacing:.05em}
-@keyframes rabbit-arrive{from{opacity:0;transform:translateX(25px) scale(.92)}to{opacity:1;transform:none}}
-@keyframes rabbit-hop{0%,100%{transform:none}25%{transform:scale(1.1,.87)}55%{transform:translateY(-9px) rotate(-5deg) scale(.94,1.07)}80%{transform:scale(1.06,.94)}}
-@keyframes rabbit-breathe{50%{transform:scale(1.015,.97)}}
-@media(prefers-reduced-motion:reduce){.rabbit-launch,.rabbit-launch img,.rabbit-standby{animation:none}}
+@keyframes station-reveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.rabbit-launch{animation:none}}
