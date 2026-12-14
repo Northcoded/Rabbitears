@@ -564,6 +564,67 @@ function runCrawl(list) {
 setInterval(pollAlerts, 60e3);
 
 // ---------- tuning ----------
+// Warm nearby live schedules and media without touching the active player.
+// Browser HTTP caches may reuse media ranges; detached video buffers are not transferable.
+const warm = new Map();
+let warmTimer;
+function clearWarm() {
+  clearTimeout(warmTimer);
+  for (const entry of warm.values()) {
+    entry.controller.abort();
+    if (entry.media) { entry.media.removeAttribute('src'); entry.media.load(); }
+  }
+  warm.clear();
+}
+function warmKey(id) { return JSON.stringify([state.profile, id]); }
+function warmValid(entry) {
+  return entry?.response?.status === 200 && Date.now() - entry.at < 15000 &&
+    entry.response.body.current?.endMs > serverNow() + 3000;
+}
+function prepareChannels(ids) {
+  clearTimeout(warmTimer);
+  warmTimer = setTimeout(() => {
+    if (!state.power || state.vod || document.hidden || navigator.connection?.saveData) return clearWarm();
+    const wanted = new Set(ids.filter(id => id && id !== current()?.id && state.channels.some(c => c.id === id && !['ondemand','weather','cableguide'].includes(c.type))).slice(0,2).map(warmKey));
+    for (const [key, entry] of warm) {
+      if (wanted.has(key) && Date.now() - entry.at < 15000) continue;
+      entry.controller.abort();
+      if (entry.media) { entry.media.removeAttribute('src'); entry.media.load(); }
+      warm.delete(key);
+    }
+    for (const key of wanted) {
+      if (warm.has(key)) continue;
+      const [, id] = JSON.parse(key);
+      const controller = new AbortController();
+      const entry = { controller, at: Date.now() };
+      warm.set(key, entry);
+      api('/api/channels/' + encodeURIComponent(id) + '/now' + profileQuery(), {signal: controller.signal}).then(response => {
+        if (warm.get(key) !== entry || controller.signal.aborted) return;
+        entry.response = response;
+        const cur = response.body.current;
+        if (!warmValid(entry) || !cur?.url || cur.kind === 'upnext' || !['tv','signoff'].includes(response.body.mode)) return;
+        // Only one speculative media request; the other neighbour warms metadata.
+        if ([...warm.values()].some(e => e.media)) return;
+        const media = document.createElement('video');
+        entry.media = media;
+        media.muted = true;
+        media.preload = 'auto';
+        media.addEventListener('loadedmetadata', () => {
+          if (warm.get(key) !== entry) return;
+          const target = Math.max(0,(serverNow()-cur.startMs)/1000);
+          if (Number.isFinite(media.duration)) media.currentTime = Math.min(target,Math.max(0,media.duration-1));
+        }, {once:true});
+        media.src = cur.url;
+      }).catch(() => {});
+    }
+  }, 450);
+}
+function warmNeighbours() {
+  const n = state.channels.length;
+  if (n > 1) prepareChannels([state.channels[(state.index+1)%n]?.id,state.channels[(state.index+n-1)%n]?.id]);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearWarm(); else if (state.power) warmNeighbours(); });
+
 function playAt(cur, seq, { music = false, endTimer = true } = {}) {
   video.src = cur.url;
   // Stations cut programmes at block changes, so don't rely on the file ending.
@@ -620,7 +681,7 @@ async function tune(index, { quiet = false } = {}) {
   state.shifted = false;
   const seq = ++state.tuneSeq;
   const ch = current();
-  if (ch.type === 'ondemand') return openVod();
+  if (ch.type === 'ondemand') { clearWarm(); return openVod(); }
   store.set('channel', ch.id);
 
   if (!quiet) {
@@ -635,7 +696,8 @@ async function tune(index, { quiet = false } = {}) {
 
   let res;
   try {
-    res = await api(`/api/channels/${encodeURIComponent(ch.id)}/now${profileQuery()}`);
+    const cached = warm.get(warmKey(ch.id));
+    res = !quiet && warmValid(cached) ? cached.response : await api(`/api/channels/${encodeURIComponent(ch.id)}/now${profileQuery()}`);
   } catch {
     res = { status: 0, body: {} };
   }
@@ -715,6 +777,7 @@ async function tune(index, { quiet = false } = {}) {
     }
   }
   if (!quiet) showInfo();
+  warmNeighbours();
 }
 
 video.addEventListener('ended', () => {
@@ -923,6 +986,7 @@ function renderGuide(from, to) {
   $('guide-prev-num').textContent = sel ? sel.num : '--';
   $('guide-title').textContent = nowSlot ? nowSlot.title : sel?.name || '';
   $('guide-blurb').textContent = sel ? nowSlot?.blurb || `${sel.name}. ${sel.blurb}` : '';
+  if (sel) prepareChannels([sel.id, state.guideRows[state.guideSel + 1]?.id]);
   state.guideRange = [from, to];
   rows.querySelector('.row.sel')?.scrollIntoView({ block: 'nearest' });
 }
@@ -1005,6 +1069,7 @@ async function loadChannels() {
 }
 
 async function powerOn(profileId = state.profile) {
+  clearWarm();
   if (state.power) return;
   state.previousChannel = null;
   state.profile = profileId || '';
@@ -1029,6 +1094,7 @@ async function powerOn(profileId = state.profile) {
   setTimeout(pollAlerts, 4000);
 }
 function powerOff() {
+  clearWarm();
   if (!state.power) return;
   clearTimeout(timers.sleep); clearTimeout(timers.sleepWarning); state.sleepUntil=0; state.sleepMinutes=0;
   $('tv-service').close();
