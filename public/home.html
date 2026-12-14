@@ -38,6 +38,7 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .tv .s{color:var(--dim);font-size:15px}
 .tv a{color:var(--accent);font-size:15px}
 .empty{color:var(--faint)}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center;background:radial-gradient(ellipse at 85% 30%,#3b2b20,#201b17 55%,#171513);border:1px solid #49392b;border-radius:18px;padding:clamp(24px,4vw,48px);overflow:hidden}.hero h2{font-size:clamp(32px,4vw,56px);line-height:1.05;letter-spacing:-.035em;text-transform:none;color:var(--ink);margin:14px 0;font-weight:500}.hero p{color:var(--dim);margin:0 0 25px}.watch,.secondary{display:inline-block;padding:12px 18px;border-radius:8px;text-decoration:none;margin:0 8px 8px 0}.watch{background:var(--accent);color:#160e08;font-weight:700}.secondary{border:1px solid #66513e;color:var(--ink)}.hero-tv{display:flex;gap:15px;align-items:center;background:#514031;border:5px solid #30271e;border-radius:24px;padding:16px;box-shadow:0 20px 40px #0007;transform:rotate(-2deg)}.screen{position:relative;aspect-ratio:4/3;flex:1;border:8px solid #161410;border-radius:18%;overflow:hidden;background:#25231e;display:grid;place-items:center}.testbars{position:absolute;inset:0;background:linear-gradient(90deg,#bdb9a0 14%,#b4a244 14% 28%,#4f9991 28% 42%,#69935a 42% 56%,#9c5b83 56% 70%,#a44f3d 70% 84%,#4e638f 84%);opacity:.65}.screen span{z-index:1;background:#171513dd;padding:12px;text-align:center;font-size:clamp(18px,3vw,32px)}.dial{font-size:30px;color:#b3a08b}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tile,.now{border-radius:12px;border:1px solid #302b25}.tile:hover{border-color:var(--accent)}@media(max-width:760px){.hero{grid-template-columns:1fr}.hero-tv{max-width:300px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){.tile{transition:none}}
 </style>
 </head>
 <body>
@@ -47,8 +48,8 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
     <div class="mono clock" id="clock">--:--</div>
   </header>
 
+  <section class="hero"><div class="hero-copy"><div class="eyebrow">Your own television network</div><h2>Something good is on.</h2><p>Switch on, tune in, and see where the dial takes you.</p><a class="watch" href="/">▶ Watch television</a><a class="secondary" href="/remote#ondemand">Browse the video store</a></div><div class="hero-tv" aria-hidden="true"><div class="screen"><div class="testbars"></div><span class="mono">RABBIT EARS<br>ON AIR</span></div><div class="dial">◉<br>◉</div></div></section>
   <section class="tiles" aria-label="Go to">
-    <a class="tile" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 5 4-5"/><rect x="3" y="8" width="18" height="13" rx="1"/></svg><b>Watch here</b><span>Turn this screen into a TV.</span></a>
     <a class="tile" href="/remote"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><circle cx="12" cy="8" r="2"/><path d="M10 14h4M10 17h4"/></svg><b>Remote</b><span>Change channels on any TV in the house.</span></a>
     <a class="tile" href="/remote#ondemand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9l5 3-5 3z"/></svg><b>On Demand</b><span id="lib-count">Pick any programme and play it from the start.</span></a>
     <a class="tile" href="/status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><b>Behind the Scenes</b><span>What the box is gathering, and every channel’s tapes.</span></a>
