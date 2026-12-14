@@ -1,3 +1,4 @@
+import { discoverSources } from './lib/sources.js';
 // Rabbit Ears: a fake cable box for old broadcasts on the Internet Archive.
 // No dependencies; Node 20+.
 import http from 'node:http';
@@ -58,7 +59,7 @@ async function loadChannels() {
   await addNewDefaults();
   channels = (config.channels || [])
     .filter((c) => c && c.enabled !== false)
-    .filter((c) => c && c.id && (c.query || ['weather', 'tapes', 'cableguide', 'ondemand'].includes(c.type) || (c.type === 'station' && Array.isArray(c.blocks))))
+    .filter((c) => c && c.id && (c.query || c.sources?.length || ['weather', 'tapes', 'cableguide', 'ondemand'].includes(c.type) || (c.type === 'station' && Array.isArray(c.blocks))))
     .sort((a, b) => Number(a.num) - Number(b.num));
   // On Demand lives on channel 00, whether or not channels.json mentions it.
   if (!channels.some((c) => c.type === 'ondemand')) {
@@ -159,7 +160,7 @@ async function buildArchiveChannel(ch, force, job) {
   const cached = force ? null : db.cache.get(ch.id);
   const daily = hasDailyQuery(ch.query);
   const day = today();
-  const sig = JSON.stringify([ch.query, ch.collection, ch.rows, ch.minMinutes, ch.breaks, ch.name, ch.blurb, ch.ai, aiInfo.enabled, daily ? day : 0]);
+  const sig = JSON.stringify([ch.query, ch.sources, ch.collection, ch.rows, ch.minMinutes, ch.breaks, ch.name, ch.blurb, ch.ai, aiInfo.enabled, daily ? day : 0]);
   const fresh = cached && cached.sig === sig && Date.now() - cached.builtAt < REFRESH_HOURS * 3600e3;
 
   let tapes, ads;
@@ -180,8 +181,12 @@ async function buildArchiveChannel(ch, force, job) {
     job.start();
     console.log(`[rabbitears] gathering tapes for ${ch.num} ${ch.name}…`);
     const opts = { collection: ch.collection, rows: ch.rows ?? 60, minSeconds: (ch.minMinutes ?? 5) * 60, onProgress: archiveSteps(job, 'tapes') };
-    tapes = await collectVideos(expandQuery(ch.query, Date.now()), opts);
-    if (daily && tapes.length < 3) {
+    if (Array.isArray(ch.sources) && ch.sources.length) {
+      const result = await discoverSources(ch.sources, opts);
+      if (!result.complete) throw new Error(result.failures.map(f => f.provider + ': ' + f.message).join('; '));
+      tapes = result.tapes;
+    } else tapes = await collectVideos(expandQuery(ch.query, Date.now()), opts);
+    if (daily && !ch.sources?.length && tapes.length < 3) {
       job.step('Quiet day in TV history: widening to the week');
       tapes = await collectVideos(expandQuery(ch.query, Date.now(), { widenDays: 3 }), opts);
     }
@@ -322,13 +327,21 @@ async function buildChannel(ch, { force = false, job = null } = {}) {
 }
 
 function ensure(ch, opts) {
-  if (building.has(ch.id) && !opts?.force) opts?.job?.discard(); // already on it
-  if (!building.has(ch.id) || opts?.force) {
+  if (building.has(ch.id)) { opts?.job?.discard(); return building.get(ch.id); }
+  {
     const p = buildChannel(ch, opts)
       .catch((err) => {
         console.error(`[rabbitears] ${ch.name} failed: ${err.message}`);
         const j = jobs.forChannel(ch.id);
         if (j) jobs.get(j.id)?.fail(err);
+        const previous = playlists.get(ch.id);
+        if (previous?.length || previous?.station) return previous;
+        if (!ch.type) {
+          const saved = !ch.slotMinutes && db.kv.get(`broadcast:${ch.id}`);
+          const cached = db.cache.get(ch.id);
+          const restored = saved?.length ? saved : cached?.tapes?.length ? buildPlaylist(ch.id, cached.tapes.filter(t => !noped(t.url)), cached.ads || [], {breakSeconds: ch.breaks?.seconds ?? 0, slotMinutes: ch.slotMinutes ?? 0}) : null;
+          if (restored?.length) { playlists.set(ch.id, restored); return restored; }
+        }
         return null;
       })
       .finally(() => building.delete(ch.id));
@@ -727,7 +740,7 @@ function checkSettings(cfg) {
       if (nums.has(n)) problems.push(`Channel ${n} is used by both “${nums.get(n)}” and “${c.name || c.id}”.`);
       nums.set(n, c.name || c.id);
     }
-    if (!c.type && !c.query) problems.push(`“${c.name || c.id}” needs an Archive search.`);
+    if (!c.type && !c.query && !c.sources?.length) problems.push(`“${c.name || c.id}” needs a programming source.`);
     if (c.hours && (!time.test(c.hours.start || '') || !time.test(c.hours.end || ''))) problems.push(`“${c.name || c.id}” has on-air hours that aren’t times like 21:00.`);
   }
   const b = cfg.bedtime;
