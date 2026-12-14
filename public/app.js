@@ -475,7 +475,7 @@ async function announce(kind, seq, { after } = {}) {
   if (!state.announcer || video.muted || !state.power) return after?.();
   // Never speak over programme dialogue. Only use dedicated continuity cards.
   if (kind === 'block') return after?.();
-  if (kind === 'upnext' && Date.now()-lastRemark < 120000) return after?.();
+  if (kind === 'upnext' && (Date.now()-lastRemark < 120000 || state.now?.current?.endMs - serverNow() < 9000)) return after?.();
   const started = performance.now();
   const { body } = await api(`/api/announce?channelId=${encodeURIComponent(current().id)}&kind=${kind}${state.profile ? `&profile=${encodeURIComponent(state.profile)}` : ''}`, {signal: AbortSignal.timeout(6500)}).catch(() => ({ body: {} }));
   if (seq !== state.tuneSeq || !state.power) return;
@@ -784,9 +784,12 @@ async function tune(index, { quiet = false } = {}) {
     video.load();
     staticOff();
     $('upnext').hidden = false;
-    $('upnext-line').textContent = '';
+    $('upnext-station').textContent = ch.name;
+    const ident = $('upnext-ident');
+    ident.hidden = !ch.icon;
+    if (ch.icon) ident.src = ch.icon;
     renderUpNext();
-    setTimeout(() => seq === state.tuneSeq && announce('upnext', seq), 1500);
+    setTimeout(() => seq === state.tuneSeq && announce('upnext', seq), 350);
     retuneAt(cur.endMs, seq);
   } else if (cur) {
     playAt(cur, seq);
