@@ -1089,14 +1089,20 @@ async function pinDigit(d) {
 async function loadChannels() {
   const was = current()?.id;
   try {
-    const { body } = await api(`/api/channels${profileQuery()}`);
-    state.channels = body.channels || [];
+    const profile = state.profile;
+    const { status, body } = await api(`/api/channels${profileQuery()}`);
+    if (status !== 200 || profile !== state.profile || !Array.isArray(body.channels)) return;
+    state.channels = body.channels;
   } catch {
     return;
   }
   const i = state.channels.findIndex((c) => c.id === was);
   if (i >= 0) state.index = i;
+  else state.index = Math.min(state.index, Math.max(0, state.channels.length - 1));
 }
+
+// Discover newly launched stations without restarting the television.
+setInterval(() => { if (state.power && !state.guideOpen && !state.vod) loadChannels(); }, 15000);
 
 async function powerOn(profileId = state.profile) {
   clearWarm();
