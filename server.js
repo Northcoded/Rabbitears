@@ -181,14 +181,23 @@ async function buildArchiveChannel(ch, force, job) {
     job.start();
     console.log(`[rabbitears] gathering tapes for ${ch.num} ${ch.name}…`);
     const opts = { collection: ch.collection, rows: ch.rows ?? 60, minSeconds: (ch.minMinutes ?? 5) * 60, onProgress: archiveSteps(job, 'tapes') };
+    const priorLibrary = db.cache.get(ch.id);
+    let partial = false;
     if (Array.isArray(ch.sources) && ch.sources.length) {
       const result = await discoverSources(ch.sources, opts);
-      if (!result.complete) throw new Error(result.failures.map(f => f.provider + ': ' + f.message).join('; '));
+      if (!result.succeeded) throw new Error(result.failures.map(f => f.provider + ': ' + f.message).join('; '));
+      partial = !result.complete;
+      if (partial) console.warn('[sources]', ch.id, result.failures);
       tapes = result.tapes;
     } else tapes = await collectVideos(expandQuery(ch.query, Date.now()), opts);
     if (daily && !ch.sources?.length && tapes.length < 3) {
       job.step('Quiet day in TV history: widening to the week');
       tapes = await collectVideos(expandQuery(ch.query, Date.now(), { widenDays: 3 }), opts);
+    }
+    if (!daily && priorLibrary?.sig === sig) {
+      const merged = new Map((priorLibrary.tapes || []).map(t => [t.url, t]));
+      for (const tape of tapes) if (!merged.has(tape.url)) merged.set(tape.url, tape);
+      tapes = [...merged.values()].slice(0, 2000);
     }
     const found = tapes.length;
     let verdicts = null;
@@ -203,13 +212,17 @@ async function buildArchiveChannel(ch, force, job) {
     }
     ads = [];
     if (ch.breaks?.query) {
-      ads = await collectVideos(ch.breaks.query, {
+      try { ads = await collectVideos(ch.breaks.query, {
         collection: ch.breaks.collection,
         rows: ch.breaks.rows ?? 80,
         minSeconds: 5,
         maxSeconds: ch.breaks.maxSeconds ?? 240,
         onProgress: archiveSteps(job, 'commercials'),
-      });
+      }); } catch (err) {
+        partial = true;
+        ads = priorLibrary?.ads || [];
+        console.warn('[commercials]', ch.id, err.message);
+      }
     }
     const old = cached || db.cache.get(ch.id);
     if (!tapes.length && old?.tapes?.length && !daily) {
@@ -219,7 +232,7 @@ async function buildArchiveChannel(ch, force, job) {
     } else {
       db.cache.set(ch.id, { sig, tapes, ads, verdicts, aiVersion: verdicts ? AI_VERSION : null });
       const kept = verdicts ? ` (Ollama kept ${tapes.length} of ${found})` : '';
-      job.finish(tapes.length ? `${tapes.length} tapes${kept}, ${ads.length} commercials` : 'No tapes found: the search may need changing');
+      job.finish(tapes.length ? `${tapes.length} tapes${kept}, ${ads.length} commercials${partial ? ' · some sources unavailable' : ''}` : 'No tapes found: the search may need changing');
     }
     console.log(`[rabbitears] ${ch.name}: ${tapes.length} tapes, ${ads.length} ads`);
   }
@@ -1669,3 +1682,14 @@ server.listen(PORT, () => {
     enrichEpisodes();
   })();
 });
+
+// Refresh one eligible station at a time; never compete with active gathering.
+let discoveryCursor = 0;
+const discoveryTimer = setInterval(async () => {
+  if (building.size) return;
+  const candidates = channels.filter(c => !c.type && !hasDailyQuery(c.query));
+  if (!candidates.length) return;
+  const ch = candidates[discoveryCursor++ % candidates.length];
+  await ensure(ch, {force:true});
+}, 30 * 60e3);
+discoveryTimer.unref();
