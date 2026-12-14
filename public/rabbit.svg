@@ -1,23 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-<g stroke="#292522" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-<ellipse cx="119" cy="218" rx="67" ry="8" fill="#292522" opacity=".13" stroke="none"/>
-<path fill="#f6e6c6" d="M91 174Q65 165 60 183Q58 197 79 198L96 189"/>
-<path fill="#f6e6c6" d="M99 147Q77 160 88 190Q108 208 140 192Q159 171 138 147Z"/>
-<path fill="#292522" d="M99 187Q91 200 77 203Q67 212 87 214L115 211L119 192M132 190L138 210Q160 216 173 209Q177 201 155 198L148 184"/>
-<path fill="none" stroke-width="9" d="M92 157Q68 151 55 167M143 157Q165 163 177 144"/>
-<path fill="#fff8e8" d="M57 169Q48 179 40 170Q31 159 40 151Q45 148 48 155Q48 141 54 143Q60 145 57 155Q68 148 69 155Q69 163 57 169ZM176 146Q164 138 171 130Q175 127 180 133Q180 118 186 120Q192 122 189 134Q198 125 202 132Q205 141 192 150Q184 154 176 146Z"/>
-<g class="ears">
-<path fill="#f6e6c6" d="M99 91Q65 60 73 24Q79 4 91 22Q108 49 113 86Z"/>
-<path fill="#e7a59a" stroke="none" d="M98 73Q80 46 82 29Q87 24 98 73Z"/>
-<path fill="#f6e6c6" d="M125 88Q124 44 148 18Q163 4 164 25Q160 64 140 94Z"/>
-<path fill="#e7a59a" stroke="none" d="M139 73Q145 41 155 29Q157 42 139 73Z"/>
-</g>
-<path fill="#f6e6c6" d="M72 113Q72 83 117 80Q160 79 166 113Q182 123 166 143Q151 159 119 158Q84 159 70 141Q57 124 72 113Z"/>
-<ellipse cx="105" cy="112" rx="12" ry="21" fill="#fffaf0" stroke-width="3"/>
-<ellipse cx="133" cy="112" rx="12" ry="21" fill="#fffaf0" stroke-width="3"/>
-<g fill="#292522" stroke="none"><ellipse cx="109" cy="116" rx="5" ry="10"/><ellipse cx="137" cy="116" rx="5" ry="10"/></g>
-<path fill="#292522" d="M111 132Q120 125 129 132Q123 142 111 132Z"/>
-<path fill="none" d="M120 139Q120 150 105 145M120 139Q124 150 139 141"/>
-<path fill="#fffaf0" stroke-width="2" d="M116 145L116 152L124 152L125 145"/>
-<path fill="#d15e48" d="M105 158L118 164L133 158L132 174L118 169L105 175Z"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<title>Rabbit Ears</title><defs><clipPath id="screen"><rect x="13" y="25" width="88" height="77" rx="13"/></clipPath><filter id="snow"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="17"/><feColorMatrix type="saturate" values="0"/></filter><pattern id="lines" width="2" height="3" patternUnits="userSpaceOnUse"><path d="M0 2h2" stroke="#181614" stroke-opacity=".22"/></pattern></defs>
+<rect x="3" y="14" width="122" height="100" rx="15" fill="#211c19" stroke="#685044" stroke-width="2"/>
+<rect x="9" y="21" width="96" height="85" rx="15" fill="#100f0e"/>
+<g clip-path="url(#screen)"><rect x="13" y="25" width="88" height="77" fill="#c3b9a5"/><rect x="13" y="25" width="88" height="77" filter="url(#snow)" opacity=".48"/><path fill="#161514" d="M13 102V98H35Q39 84 51 81C48 69 43 59 36 51C29 58 19 63 18 57C17 50 28 39 37 36C50 31 58 57 61 81L64 81C69 70 77 61 83 62C93 64 101 78 98 86C95 93 83 84 78 76L72 83Q84 87 88 98H101V102Z"/><rect x="13" y="25" width="88" height="77" fill="url(#lines)"/></g>
+<g fill="#171412" stroke="#776052"><circle cx="114" cy="40" r="6"/><circle cx="114" cy="57" r="6"/></g><path d="M112 37l4 6m-4 11l4 6" stroke="#a48a70" stroke-width="1.4"/><circle cx="114" cy="76" r="2.5" fill="#b34c36"/><path d="M109 86h10m-10 4h10m-10 4h10" stroke="#675449" stroke-width="1.5"/></svg>
