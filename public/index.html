@@ -14,6 +14,7 @@
 </head>
 <body>
 <main id="tv" class="tv">
+  <aside id="rabbit-launch" class="rabbit-launch" role="status" hidden><img src="/rabbit.svg" alt=""><div><small>NEW STATION ON AIR</small><strong></strong></div></aside>
   <video id="video" playsinline preload="auto"></video>
   <img id="bug" class="bug" alt="" hidden>
 
@@ -34,6 +35,7 @@
     </div>
     <div class="offair-plate">
       <div id="signoff-station" class="signoff-station"></div><div class="mono offair-big">Off the air</div><div id="signoff-message" class="signoff-message"></div>
+      <div id="rabbit-credit" class="rabbit-credit" hidden>Broadcast engineer: Rabbit Ears</div>
       <div id="offair-until" class="offair-small"></div>
     </div>
   </section>
@@ -168,7 +170,7 @@
   </section>
 
   <div id="power" class="power">
-    <div class="power-name">Rabbit Ears</div><div class="standby-led" aria-hidden="true"></div><div id="standby-clock" class="standby-clock mono"></div><div id="standby-message" class="standby-message"></div>
+    <img id="rabbit-standby" class="rabbit-standby" src="/rabbit.svg" alt="" hidden><div class="power-name">Rabbit Ears</div><div class="standby-led" aria-hidden="true"></div><div id="standby-clock" class="standby-clock mono"></div><div id="standby-message" class="standby-message"></div>
     <div id="profiles" class="profiles"></div>
     <div id="pin" class="pin" hidden>
       <div class="dim">Enter PIN for <span id="pin-name"></span></div>
