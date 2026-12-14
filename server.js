@@ -388,6 +388,14 @@ setInterval(() => {
 }, 10 * 60e3);
 
 // ---------- what's on ----------
+// A station joins the public lineup only when it has actual programme tapes.
+function onLineup(ch, profile) {
+  if (!channelVisible(ch, profile)) return false;
+  if (['weather', 'tapes', 'cableguide', 'ondemand'].includes(ch.type)) return true;
+  const pl = playlists.get(ch.id);
+  return !!pl && (pl.station ? pl.blocks : [pl]).some(b => b.entries.some(e => e.kind === 'tape' && e.url));
+}
+
 function publicChannel(ch) {
   const pl = playlists.get(ch.id);
   return {
@@ -1215,7 +1223,7 @@ const server = http.createServer(async (req, res) => {
     if (a === 'channels' && !b && req.method === 'GET') {
       return send(res, 200, {
         serverTime: Date.now(),
-        channels: channels.filter((ch) => channelVisible(ch, profile)).map(publicChannel),
+        channels: channels.filter((ch) => onLineup(ch, profile)).map(publicChannel),
       });
     }
 
@@ -1247,7 +1255,7 @@ const server = http.createServer(async (req, res) => {
         from,
         to,
         rows: channels
-          .filter((ch) => channelVisible(ch, profile))
+          .filter((ch) => onLineup(ch, profile))
           .map((ch) => ({ ...publicChannel(ch), slots: guideSlots(ch, from, to) })),
       });
     }
