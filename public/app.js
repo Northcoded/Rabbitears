@@ -617,20 +617,7 @@ function prepareChannels(ids) {
       api('/api/channels/' + encodeURIComponent(id) + '/now' + profileQuery(), {signal: controller.signal}).then(response => {
         if (warm.get(key) !== entry || controller.signal.aborted) return;
         entry.response = response;
-        const cur = response.body.current;
-        if (!warmValid(entry) || !cur?.url || cur.kind === 'upnext' || !['tv','signoff'].includes(response.body.mode)) return;
-        // Only one speculative media request; the other neighbour warms metadata.
-        if ([...warm.values()].some(e => e.media)) return;
-        const media = document.createElement('video');
-        entry.media = media;
-        media.muted = true;
-        media.preload = 'auto';
-        media.addEventListener('loadedmetadata', () => {
-          if (warm.get(key) !== entry) return;
-          const target = Math.max(0,(serverNow()-cur.startMs)/1000);
-          if (Number.isFinite(media.duration)) media.currentTime = Math.min(target,Math.max(0,media.duration-1));
-        }, {once:true});
-        media.src = cur.url;
+        // Metadata only: never compete with the active programme for video bandwidth.
       }).catch(() => {});
     }
   }, 450);
