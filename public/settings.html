@@ -59,7 +59,8 @@ button.danger{border-color:var(--bad);color:var(--bad)}
       <label class="f">Kids’ names, for the announcer’s goodnight
         <input id="names" type="text" placeholder="e.g. Sam, Riley"></label>
     </div>
-    <label class="c"><input id="announcer" type="checkbox"> Announcer reads Up Next cards, block changes and goodnight</label>
+    <label class="c"><input id="announcer" type="checkbox"> Announcer reads Up Next cards and goodnight</label>
+    <div class="f"><label for="voice-style">Announcer audition</label><select id="voice-style"><option value="classic">Classic</option><option value="quiet">Quiet</option><option value="deadpan">Deadpan</option><option value="lively">Lively</option><option value="relaxed">Relaxed</option></select><button type="button" id="voice-preview">Listen</button><span id="voice-status" role="status"></span><audio id="voice-player" controls hidden></audio></div>
     <label class="c"><input id="sounds" type="checkbox"> TV sounds: the channel click, menu ticks and the power-on hum</label>
   </section>
 
@@ -123,6 +124,18 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 
 <script src="/nav.js"></script>
 <script type="module">
+const previewButton = document.getElementById("voice-preview");
+previewButton.addEventListener("click", async () => {
+ const status = document.getElementById("voice-status"), player = document.getElementById("voice-player");
+ player.pause(); previewButton.disabled = true; status.textContent = "Preparing audio…";
+ try {
+  const style = document.getElementById("voice-style").value;
+  const res = await fetch("/api/voice-audition?style=" + encodeURIComponent(style), {signal: AbortSignal.timeout(45000)});
+  const data = await res.json(); if (!res.ok || !data.audio) throw new Error("Voice unavailable");
+  player.src = data.audio; player.hidden = false; status.textContent = ""; await player.play().catch(() => {});
+ } catch { status.textContent = "Voice unavailable. Check Piper and try again."; }
+ finally { previewButton.disabled = false; }
+});
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const SHAPES = ['tv', 'circle', 'square', 'pill', 'diamond', 'shield'];
