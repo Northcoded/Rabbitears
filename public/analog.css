@@ -35,3 +35,25 @@
 .tv.crt .cableguide{background:#101c60;color:#f7e7a0;font-family:var(--mono)}.tv.crt .cg-top{border-color:#d4b957}.tv.crt .cg-row{border-color:#4b568c;font-size:clamp(18px,2.4vw,30px)}.tv.crt .cg-row:nth-child(even){background:#19286f}.tv.crt .cg-row .n,.tv.crt .cg-label b,.tv.crt .cg-row .nx .mono,.tv.crt .cg-side .eyebrow{color:#ffda68}.tv.crt .cg-row .nx,.tv.crt .cg-label,.tv.crt .cg-row .n small{color:#d4ddff}.tv.crt .cg-row .t{color:#fff4bc}
 .rental-label{position:absolute;bottom:5px;right:5px;background:#eee2bd;color:#3d3529;font:10px var(--mono);padding:3px 5px;transform:rotate(-3deg);box-shadow:1px 2px 3px #0006;pointer-events:none}.cover{position:relative}.tv-service{width:min(90vw,440px);background:#101a12;color:#9bf59a;border:2px solid #6ea36b;font:24px var(--mono);padding:24px;box-shadow:0 0 40px #000}.tv-service::backdrop{background:#0008}.tv-service h2{margin:0}.tv-service label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0}.tv-service input{accent-color:#8dfc91;max-width:50%}.tv-service button{font:20px var(--mono);background:#203c25;color:#b9f5b3;border:1px solid #6ea36b;padding:8px}.tv-service p{font-size:18px;color:#83a783}
 @media(prefers-reduced-motion:reduce){.cg-list{animation:none}.cg-listings{overflow:auto}.cg-list{position:relative}}
+
+/* The living-room programme guide: a crisp cable-era blue and gold palette. */
+#tv .guide{--accent:#f8d77c;--ground:#101b35;--panel:#253958;--dim:#c2cfe2;--faint:#9baec9;--line:#435675;background:linear-gradient(145deg,#172b4d,#0b1429 75%);color:#f3f6ff;padding:clamp(16px,3vh,32px) 4.4vw;gap:18px}
+#tv .guide-top{gap:24px}
+#tv .guide-preview{border:1px solid #657998;border-radius:8px;overflow:hidden;box-shadow:0 6px 20px #0006}
+#tv.guide-open video{top:clamp(16px,3vh,32px);border-radius:8px}
+#tv .guide-title{font-size:clamp(22px,3vw,40px);font-weight:700}
+#tv .guide-blurb{color:#c2cfe2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tv .guide .row{border-bottom:1px solid #344767}
+#tv .guide .row-label{background:#182b49;padding-left:8px}
+#tv .guide .row.sel .row-label{background:#344c70}
+#tv .guide .slot{background:#253958;color:#dce7fa;border-right:3px solid #101b35;border-radius:4px;transition:background .12s,color .12s}
+#tv .guide .slot.now{background:#304b70;color:#fff}
+#tv .guide .slot.picked{background:#f8d77c;color:#17243b;font-weight:700;box-shadow:inset 0 0 0 2px #fff0b8}
+#tv .guide .slot.empty,#tv .guide .slot.offair:not(.picked){background:#17253e;color:#9baec9}
+#tv .guide .slot:hover:not(.picked){background:#405b81}
+#tv .guide .grid-times{color:#f8d77c}
+#tv .guide-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#tv .guide-controls button{background:#f8d77c;color:#17243b;border:0;border-radius:5px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}
+#tv .guide-controls button:last-child{background:#344c70;color:#fff}
+#tv.guide-open :is(.osd,.onair,.info,.vcr,.analog-clock){visibility:hidden}
+@media(max-width:700px){#tv .guide{padding:calc(16px + env(safe-area-inset-top)) 12px 12px;gap:12px}#tv.guide-open video{top:calc(16px + env(safe-area-inset-top))}#tv .guide-top{gap:12px}}
