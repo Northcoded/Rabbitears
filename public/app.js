@@ -667,7 +667,7 @@ function playAt(cur, seq, { music = false, endTimer = true } = {}) {
       if (target > 1) video.currentTime = Math.min(target, Math.max(0, (video.duration || target) - 1));
       video.play().catch(() => {
         video.muted = true; // autostart without a click: browsers only allow silent autoplay
-        video.play().catch(() => {});
+        video.play().catch(() => { if (seq === state.tuneSeq) { staticOff(); noSignal('Playback blocked. Press OK or change channel to retry.'); } });
       });
     },
     { once: true }
@@ -936,7 +936,7 @@ function applyCrt() {
 // ---------- guide ----------
 $('guide-watch')?.addEventListener('click', guideWatch);
 $('guide-close')?.addEventListener('click', closeGuide);
-async let guideRequest = 0;
+let guideRequest = 0;
 async function openGuide() {
   if (!state.power) return;
   loadChannels(); // pick up channels made from the phone
@@ -1169,6 +1169,7 @@ async function powerOn(profileId = state.profile) {
   const i = state.channels.findIndex((c) => c.id === store.get('channel'));
   state.index = i >= 0 ? i : 0;
   state.index = liveIndex();
+  if (!state.channels.length) { state.power = false; $('power').hidden = false; $('power-hint').textContent = 'No stations available. Check the server connection and try again.'; renderProfiles(); return; }
   tune(state.index);
   alertKey = '';
   setTimeout(pollAlerts, 4000);
