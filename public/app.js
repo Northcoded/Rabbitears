@@ -681,6 +681,8 @@ async function tune(index, { quiet = false } = {}) {
   state.shifted = false;
   const seq = ++state.tuneSeq;
   const ch = current();
+  const identity = `${ch.id} ${ch.name} ${ch.call}`.toLowerCase();
+  tvEl.dataset.station = /ytv/.test(identity) ? 'ytv' : /much/.test(identity) ? 'much' : /teletoon|tele\b/.test(identity) ? 'teletoon' : /local/.test(identity) ? 'local' : /weather/.test(identity) ? 'weather' : 'default';
   if (ch.type === 'ondemand') { clearWarm(); return openVod(); }
   store.set('channel', ch.id);
 
@@ -714,7 +716,7 @@ async function tune(index, { quiet = false } = {}) {
   }
 
   // Keep the static on for a beat, like a real tuner.
-  const wait = Math.max(0, 350 - (performance.now() - started));
+  const wait = Math.max(0, (quiet ? 0 : 180) - (performance.now() - started));
   await new Promise((r) => setTimeout(r, wait));
   if (seq !== state.tuneSeq) return;
 
@@ -913,6 +915,8 @@ async function openGuide() {
   if (!state.power) return;
   loadChannels(); // pick up channels made from the phone
   state.guideOpen = true;
+  state.guideRows = [];
+  $('grid-rows').textContent = 'Loading programme guide…';
   sfx.select();
   state.guideSel = state.index;
   state.guideTime = serverNow();
@@ -974,8 +978,7 @@ function renderGuide(from, to) {
       el.classList.toggle('picked', selected);
       el.setAttribute('role','button');
       el.setAttribute('aria-label',s.title+' · '+fmtClock(s.startMs));
-      el.addEventListener('click', event => { event.stopPropagation(); state.guideSel=i; state.guideTime=Math.max(s.startMs,Math.min(serverNow(),s.endMs-1)); renderGuide(from,to); });
-      el.addEventListener('dblclick', event => { event.stopPropagation(); guideWatch(); });
+      el.addEventListener('click', event => { event.stopPropagation(); if (selected && event.detail > 0) { guideWatch(); return; } state.guideSel=i; state.guideTime=Math.max(s.startMs,Math.min(serverNow(),s.endMs-1)); renderGuide(from,to); });
       slots.appendChild(el);
     }
     row.append(label, slots);
