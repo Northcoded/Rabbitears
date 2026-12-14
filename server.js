@@ -553,7 +553,7 @@ function guideSlots(ch, from, to) {
   if (ch.type === 'cableguide') return [{ kind: 'guide', title: 'Listings and previews', startMs: from, endMs: to }];
   if (ch.type === 'ondemand') return [{ kind: 'ondemand', title: 'Every programme, whenever you want', startMs: from, endMs: to }];
   const pl = playlists.get(ch.id);
-  let list = pl && pl.entries.length ? airings(pl, from, to) : [];
+  let list = pl && !pl.station && pl.entries?.length ? airings(pl, from, to) : [];
   if (pl?.station) {
     list = [];
     for (let t = from, guard = 0; t < to && guard < 200; guard++) {
@@ -1256,7 +1256,11 @@ const server = http.createServer(async (req, res) => {
         to,
         rows: channels
           .filter((ch) => onLineup(ch, profile))
-          .map((ch) => ({ ...publicChannel(ch), slots: guideSlots(ch, from, to) })),
+          .map((ch) => {
+            const row = publicChannel(ch);
+            try { return { ...row, slots: guideSlots(ch, from, to) }; }
+            catch (error) { console.warn('Guide station unavailable:', ch.id, error.message); return { ...row, slots: [], guideError: true }; }
+          }),
       });
     }
 
