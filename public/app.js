@@ -907,12 +907,15 @@ function applyCrt() {
 })();
 
 // ---------- guide ----------
+$('guide-watch')?.addEventListener('click', guideWatch);
+$('guide-close')?.addEventListener('click', closeGuide);
 async function openGuide() {
   if (!state.power) return;
   loadChannels(); // pick up channels made from the phone
   state.guideOpen = true;
   sfx.select();
   state.guideSel = state.index;
+  state.guideTime = serverNow();
   $('guide').hidden = false;
   tvEl.classList.add('guide-open'); // the picture shrinks into the preview box and keeps playing
   $('m-ui').classList.remove('show');
@@ -930,6 +933,7 @@ async function openGuide() {
   const { body } = await api(`/api/guide?from=${from}&to=${to}${q}`).catch(() => ({ body: { rows: [] } }));
   if (!state.guideOpen) return;
   state.guideRows = body.rows || [];
+  state.guideSel = Math.max(0,state.guideRows.findIndex(r=>r.id===current()?.id));
   renderGuide(from, to);
 }
 function renderGuide(from, to) {
@@ -966,12 +970,17 @@ function renderGuide(from, to) {
       el.style.width = `${(b - a) * 100}%`;
       el.textContent = s.title;
       el.title = s.title;
+      const selected = i === state.guideSel && s.startMs <= state.guideTime && s.endMs > state.guideTime;
+      el.classList.toggle('picked', selected);
+      el.setAttribute('role','button');
+      el.setAttribute('aria-label',s.title+' · '+fmtClock(s.startMs));
+      el.addEventListener('click', event => { event.stopPropagation(); state.guideSel=i; state.guideTime=Math.max(s.startMs,Math.min(serverNow(),s.endMs-1)); renderGuide(from,to); });
+      el.addEventListener('dblclick', event => { event.stopPropagation(); guideWatch(); });
       slots.appendChild(el);
     }
     row.append(label, slots);
     row.addEventListener('click', () => {
-      closeGuide();
-      tuneById(r.id);
+      state.guideSel=i; state.guideTime=serverNow(); renderGuide(from,to);
     });
     rows.appendChild(row);
   });
@@ -981,8 +990,8 @@ function renderGuide(from, to) {
   rows.appendChild(line);
 
   const sel = state.guideRows[state.guideSel];
-  const nowSlot = sel?.slots.find((s) => s.startMs <= t && s.endMs > t);
-  $('guide-eyebrow').textContent = sel ? `Now · Channel ${sel.num}` : '';
+  const nowSlot = sel?.slots.find((s) => s.startMs <= state.guideTime && s.endMs > state.guideTime);
+  $('guide-eyebrow').textContent = sel ? `${nowSlot && nowSlot.startMs > t ? fmtClock(nowSlot.startMs) : 'Now'} · Channel ${sel.num} · ${sel.call || sel.name}` : '';
   $('guide-prev-num').textContent = sel ? sel.num : '--';
   $('guide-title').textContent = nowSlot ? nowSlot.title : sel?.name || '';
   $('guide-blurb').textContent = sel ? nowSlot?.blurb || `${sel.name}. ${sel.blurb}` : '';
@@ -992,7 +1001,25 @@ function renderGuide(from, to) {
 }
 function moveGuide(d) {
   if (!state.guideRows?.length) return;
+  sfx.tick();
   state.guideSel = (state.guideSel + d + state.guideRows.length) % state.guideRows.length;
+  renderGuide(...state.guideRange);
+}
+function guideWatch() {
+  const row = state.guideRows?.[state.guideSel];
+  if (!row) return;
+  closeGuide();
+  tuneById(row.id);
+}
+function moveGuideTime(d) {
+  const row = state.guideRows?.[state.guideSel];
+  if (!row?.slots.length) return;
+  const slots = row.slots.filter(s=>s.endMs>state.guideRange[0]&&s.startMs<state.guideRange[1]);
+  const i = slots.findIndex(s=>s.startMs<=state.guideTime&&s.endMs>state.guideTime);
+  const slot = slots[Math.max(0,Math.min(slots.length-1,i+d))];
+  if (!slot) return;
+  state.guideTime = Math.max(slot.startMs,state.guideRange[0]);
+  sfx.tick();
   renderGuide(...state.guideRange);
 }
 function closeGuide() {
@@ -1527,7 +1554,9 @@ function action(cmd, arg) {
   if (state.guideOpen) {
     if (cmd === 'down') return moveGuide(1);
     if (cmd === 'up') return moveGuide(-1);
-    if (cmd === 'ok') { closeGuide(); return tuneById(state.guideRows?.[state.guideSel]?.id); }
+    if (cmd === 'left') return moveGuideTime(-1);
+    if (cmd === 'right') return moveGuideTime(1);
+    if (cmd === 'ok') return guideWatch();
     if (cmd === 'back' || cmd === 'guide') return closeGuide();
   }
   switch (cmd) {
