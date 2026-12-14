@@ -731,6 +731,7 @@ async function tune(index, { quiet = false } = {}) {
     $('offair-until').textContent = `Back on at ${fmtClock(now.offAirUntil)}`;
     $('signoff-station').textContent = ch.name;
     $('signoff-message').textContent = ch.bedtime ? 'Sweet dreams. See you in the morning!' : 'Thank you for watching. Until tomorrow.';
+    $('rabbit-credit').hidden = ch.bedtime || Math.floor(now.offAirUntil / 86400e3) % 31 !== 0;
     // Bedtime just started on a kids' channel: the announcer says goodnight first.
     if (ch.bedtime && isFreshOffAir(now) && state.goodnightFor !== now.offAirUntil) {
       state.goodnightFor = now.offAirUntil;
@@ -1086,13 +1087,23 @@ async function pinDigit(d) {
   }
 }
 
-async function loadChannels() {
+let launchNoticeAt = 0;
+async function loadChannels({ announceLaunch = false } = {}) {
   const was = current()?.id;
+  const known = new Set(state.channels.map(c => c.id));
   try {
     const profile = state.profile;
     const { status, body } = await api(`/api/channels${profileQuery()}`);
     if (status !== 200 || profile !== state.profile || !Array.isArray(body.channels)) return;
     state.channels = body.channels;
+    const launched = state.channels.filter(c => !known.has(c.id) && c.tapes > 0);
+    if (announceLaunch && known.size && launched.length && state.power && !state.guideOpen && !state.vod && Date.now() - launchNoticeAt > 60000) {
+      launchNoticeAt = Date.now();
+      const notice = $('rabbit-launch');
+      notice.querySelector('strong').textContent = launched.length === 1 ? launched[0].name : `${launched.length} new stations`;
+      notice.hidden = false;
+      setTimeout(() => { notice.hidden = true; }, 4500);
+    }
   } catch {
     return;
   }
@@ -1102,7 +1113,7 @@ async function loadChannels() {
 }
 
 // Discover newly launched stations without restarting the television.
-setInterval(() => { if (state.power && !state.guideOpen && !state.vod) loadChannels(); }, 15000);
+setInterval(() => { if (state.power && !state.guideOpen && !state.vod) loadChannels({ announceLaunch: true }); }, 15000);
 
 async function powerOn(profileId = state.profile) {
   clearWarm();
@@ -1755,6 +1766,7 @@ function connectRemote() {
 function updateStandby() {
   const d = new Date(serverNow());
   $('standby-clock').textContent = fmtClock(d.getTime());
+  $('rabbit-standby').hidden = d.getHours() >= 6 && d.getHours() < 23;
   const m=d.getMonth(), day=d.getDate();
   $('standby-message').textContent = m===11 && day===25 ? 'Merry Christmas from Rabbit Ears' : m===11 && day===24 ? 'Christmas Eve · Something wonderful is on tonight' : m===9 && day===31 ? 'Happy Halloween · Stay tuned' : m===0 && day===1 ? 'Happy New Year' : 'Good television. Good memories.';
 }
