@@ -465,20 +465,35 @@ function showBubble(text, i) {
 
 // ---------- announcer ----------
 const booth = new Audio();
+let boothDone = null;
+let lastRemark = 0;
+function stopBooth() {
+  booth.pause();
+  boothDone?.();
+}
 async function announce(kind, seq, { after } = {}) {
-  if (!state.announcer) return after?.();
-  const { body } = await api(`/api/announce?channelId=${encodeURIComponent(current().id)}&kind=${kind}${state.profile ? `&profile=${encodeURIComponent(state.profile)}` : ''}`).catch(() => ({ body: {} }));
-  if (seq !== state.tuneSeq) return;
-  if (kind === 'upnext' && body.text) $('upnext-line').textContent = `“${body.text}”`;
-  if (!body.audio || video.muted) return after?.();
-  const before = video.volume;
+  if (!state.announcer || video.muted || !state.power) return after?.();
+  // Never speak over programme dialogue. Only use dedicated continuity cards.
+  if (kind === 'block') return after?.();
+  const started = performance.now();
+  const { body } = await api(`/api/announce?channelId=${encodeURIComponent(current().id)}&kind=${kind}${state.profile ? `&profile=${encodeURIComponent(state.profile)}` : ''}`, {signal: AbortSignal.timeout(6500)}).catch(() => ({ body: {} }));
+  if (seq !== state.tuneSeq || !state.power) return;
+  if (!body.audio || video.muted || !state.announcer || performance.now()-started>6500) return after?.();
+  if (kind === 'upnext' && (state.now?.current?.kind !== 'upnext' || state.now.current.endMs - serverNow() < 7000)) return after?.();
+  if (kind === 'upnext' && Date.now()-lastRemark < 120000) return after?.();
+  stopBooth();
+  if (kind === 'upnext') lastRemark = Date.now();
   booth.src = body.audio;
-  booth.volume = Math.min(1, before + 0.1);
-  video.volume = before * 0.3; // duck the programme under the voice
+  booth.volume = Math.min(1, video.volume * .85);
+  let doneOnce = false;
   const done = () => {
-    video.volume = before;
-    after?.();
+    if (doneOnce) return;
+    doneOnce = true;
+    booth.onended = booth.onerror = null;
+    boothDone = null;
+    if (seq === state.tuneSeq && state.power) after?.();
   };
+  boothDone = done;
   booth.onended = done;
   booth.onerror = done;
   booth.play().catch(done);
@@ -680,6 +695,7 @@ async function tune(index, { quiet = false } = {}) {
   state.index = nextIndex;
   state.shifted = false;
   const seq = ++state.tuneSeq;
+  stopBooth();
   const ch = current();
   const identity = `${ch.id} ${ch.name} ${ch.call}`.toLowerCase();
   tvEl.dataset.station = /ytv/.test(identity) ? 'ytv' : /much/.test(identity) ? 'much' : /teletoon|tele\b/.test(identity) ? 'teletoon' : /local/.test(identity) ? 'local' : /weather/.test(identity) ? 'weather' : 'default';
@@ -1143,6 +1159,7 @@ function powerOff() {
   $('tv-service').close();
   state.power = false;
   state.tuneSeq++;
+  stopBooth();
   sfx.powerOff();
   // The picture collapses to a line, then a dot, before the power screen.
   tvEl.classList.add('powering-off');
@@ -1633,6 +1650,7 @@ function action(cmd, arg) {
       return toast(state.facts ? 'POP-UP FACTS ON' : 'POP-UP FACTS OFF', 1500);
     case 'announcer':
       state.announcer = !state.announcer;
+      if (!state.announcer) stopBooth();
       store.set('announcer', state.announcer ? '1' : '0');
       return toast(state.announcer ? 'ANNOUNCER ON' : 'ANNOUNCER OFF', 1500);
     case 'fullscreen': return document.fullscreenElement ? document.exitFullscreen() : tvEl.requestFullscreen?.();
