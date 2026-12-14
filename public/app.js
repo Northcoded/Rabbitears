@@ -694,8 +694,6 @@ async function tune(index, { quiet = false } = {}) {
   }
   video.pause();
   hideLayers();
-  const started = performance.now();
-
   let res;
   try {
     const cached = warm.get(warmKey(ch.id));
@@ -715,9 +713,7 @@ async function tune(index, { quiet = false } = {}) {
     return;
   }
 
-  // Keep the static on for a beat, like a real tuner.
-  const wait = Math.max(0, (quiet ? 0 : 180) - (performance.now() - started));
-  await new Promise((r) => setTimeout(r, wait));
+  // Playback should start as soon as the broadcast is ready.
   if (seq !== state.tuneSeq) return;
 
   const now = res.body;
@@ -1089,13 +1085,16 @@ async function pinDigit(d) {
 
 let launchNoticeAt = 0;
 async function loadChannels({ announceLaunch = false } = {}) {
-  const was = current()?.id;
   const known = new Set(state.channels.map(c => c.id));
   try {
     const profile = state.profile;
     const { status, body } = await api(`/api/channels${profileQuery()}`);
     if (status !== 200 || profile !== state.profile || !Array.isArray(body.channels)) return;
+    const was = current()?.id;
     state.channels = body.channels;
+    const i = state.channels.findIndex(c => c.id === was);
+    if (i >= 0) state.index = i;
+    else state.index = Math.min(state.index, Math.max(0, state.channels.length - 1));
     const launched = state.channels.filter(c => !known.has(c.id) && c.tapes > 0);
     if (announceLaunch && known.size && launched.length && state.power && !state.guideOpen && !state.vod && Date.now() - launchNoticeAt > 60000) {
       launchNoticeAt = Date.now();
@@ -1107,9 +1106,6 @@ async function loadChannels({ announceLaunch = false } = {}) {
   } catch {
     return;
   }
-  const i = state.channels.findIndex((c) => c.id === was);
-  if (i >= 0) state.index = i;
-  else state.index = Math.min(state.index, Math.max(0, state.channels.length - 1));
 }
 
 // Discover newly launched stations without restarting the television.
@@ -1768,7 +1764,7 @@ function updateStandby() {
   $('standby-clock').textContent = fmtClock(d.getTime());
   $('rabbit-standby').hidden = d.getHours() >= 6 && d.getHours() < 23;
   const m=d.getMonth(), day=d.getDate();
-  $('standby-message').textContent = m===11 && day===25 ? 'Merry Christmas from Rabbit Ears' : m===11 && day===24 ? 'Christmas Eve · Something wonderful is on tonight' : m===9 && day===31 ? 'Happy Halloween · Stay tuned' : m===0 && day===1 ? 'Happy New Year' : 'Good television. Good memories.';
+  $('standby-message').textContent = m===11 && day===25 ? 'Merry Christmas' : m===11 && day===24 ? 'Christmas Eve' : m===9 && day===31 ? 'Halloween' : m===0 && day===1 ? 'Happy New Year' : '';
 }
 updateStandby();
 setInterval(()=>{if(!state.power)updateStandby()},15000);
