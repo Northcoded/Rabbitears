@@ -49,7 +49,7 @@ channel is a good candidate if it's slow).
 | `/` | The TV itself |
 | `/remote` | Phone remote, On Demand browsing, make a channel, channel ideas |
 | `/status` | Behind the Scenes: live jobs and progress, every channel's tapes (watch them right there or send them to a TV) |
-| `/settings` | PIN, bedtime, kids' channels, alerts, and every channel's search, number, hours and mark |
+| `/settings` | PIN, bedtime, kids' channels, alerts, and every channel's search, number, hours and mark. Asks for the grown-ups PIN when one is set |
 
 Every page except the TV has the same bar along the top, so Home is always one tap away.
 Settings keep one step of undo (`channels.json.bak`).
@@ -286,6 +286,15 @@ on Grown-ups so the kids can't switch over:
 
 Remote POWER turns a TV back on with the profile it last had.
 `/?autostart&profile=kids` skips the power screen.
+
+## The grown-ups PIN
+
+With a PIN set (Settings → Household), Settings and the weekly programming
+editor ask for it once per browser tab, and five wrong tries lock them for a
+minute. PINs never leave the box: the page only learns that one is set. Leave
+the box blank to keep the PIN, or press Remove PIN. This keeps kids out of
+Settings; it isn't protection from the internet, so keep Rabbit Ears on your
+home network or behind WireGuard, Cloudflare Access or a Caddy password.
 
 ## How it feels
 

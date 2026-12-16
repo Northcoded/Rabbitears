@@ -56,6 +56,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
     <div class="row">
       <label class="f">Grown-ups PIN (4 digits, blank for none)
         <input id="pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off"></label>
+        <button id="pin-clear" type="button" hidden>Remove PIN</button>
       <label class="f">Kids’ names, for the announcer’s goodnight
         <input id="names" type="text" placeholder="e.g. Sam, Riley"></label>
     </div>
@@ -248,7 +249,9 @@ function channelCard(c) {
 
 function renderAll() {
   const fam = profile('family') || cfg.profiles?.[0];
-  $('pin').value = fam?.pin || '';
+  $('pin').value = '';
+  $('pin').placeholder = fam?.hasPin ? 'PIN set · type a new one to change it' : 'No PIN';
+  $('pin-clear').hidden = !fam?.hasPin;
   $('names').value = (cfg.announcer?.names || []).join(', ');
   $('announcer').checked = cfg.announcer?.enabled !== false;
   $('sounds').checked = cfg.sounds !== false;
@@ -273,7 +276,19 @@ function renderAll() {
 $('pin').addEventListener('input', (e) => {
   let fam = profile('family');
   if (!fam) cfg.profiles.unshift((fam = { id: 'family', name: 'Grown-ups' }));
-  fam.pin = e.target.value.replace(/\D/g, '').slice(0, 4);
+  const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+  if (v) fam.pin = v;
+  else delete fam.pin; // blank keeps the PIN you already have
+  touch();
+});
+$('pin-clear').addEventListener('click', () => {
+  const fam = profile('family') || cfg.profiles?.[0];
+  if (!fam) return;
+  fam.pin = '';
+  fam.hasPin = false;
+  $('pin').value = '';
+  $('pin').placeholder = 'PIN will be removed when you save';
+  $('pin-clear').hidden = true;
   touch();
 });
 $('names').addEventListener('input', (e) => {
@@ -361,10 +376,17 @@ async function save() {
     if (!c.call && c.name) c.call = c.name.split(/\s+/).map((w) => w[0]).join('').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 5);
   }
   msg('Saving…');
-  const res = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).catch(() => null);
+  const res = await settingsFetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).catch(() => null);
   const body = res ? await res.json().catch(() => ({})) : {};
   if (!res) return msg('Couldn’t reach the box.', 'bad');
   if (!res.ok) return msg(`Not saved:<ul>${(body.problems || [body.error || 'something went wrong']).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`, 'bad');
+  // Keep using the new PIN in this tab, and keep PINs out of the page again.
+  for (const p of out.profiles || []) {
+    if (p.pin && (p.id === 'family' || p === out.profiles[0])) sessionStorage.setItem('re-pin', p.pin);
+    if (p.pin === '') sessionStorage.removeItem('re-pin');
+    if (p.pin !== undefined) p.hasPin = !!p.pin;
+    delete p.pin;
+  }
   cfg = out;
   dirty = false;
   renderAll();
@@ -373,7 +395,7 @@ async function save() {
 $('save').addEventListener('click', save);
 $('undo').addEventListener('click', async () => {
   if (!confirm('Go back to the settings before your last save?')) return;
-  const res = await fetch('/api/settings/undo', { method: 'POST' }).catch(() => null);
+  const res = await settingsFetch('/api/settings/undo', { method: 'POST' }).catch(() => null);
   if (!res || !res.ok) return msg('Nothing to undo.', 'bad');
   cfg = await res.json();
   dirty = false;
@@ -385,7 +407,7 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 (async () => {
-  const res = await fetch('/api/settings').catch(() => null);
+  const res = await settingsFetch('/api/settings').catch(() => null);
   if (!res || !res.ok) return msg('Couldn’t load the settings.', 'bad');
   cfg = await res.json();
   cfg.profiles ||= [];

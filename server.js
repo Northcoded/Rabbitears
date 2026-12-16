@@ -1162,6 +1162,40 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
 }
+// ---------- the grown-ups PIN ----------
+// Settings open only with the grown-ups PIN (when one is set). PINs never leave
+// the server: the page sees hasPin, and leaving the box blank keeps the old one.
+const adminPin = () => {
+  const ps = config.profiles || [];
+  return String((ps.find((p) => p.id === 'family') || ps.find((p) => p.pin))?.pin || '');
+};
+const pinMisses = new Map(); // address -> recent wrong tries
+function pinGate(req) {
+  const pin = adminPin();
+  if (!pin) return null;
+  const who = req.socket.remoteAddress || '';
+  const misses = (pinMisses.get(who) || []).filter((t) => Date.now() - t < 60e3);
+  if (misses.length >= 5) return { status: 429, body: { error: 'Too many tries. Wait a minute.', pin: true } };
+  const given = String(req.headers['x-pin'] || '');
+  if (given === pin) return null;
+  if (given) pinMisses.set(who, [...misses, Date.now()]);
+  return { status: 401, body: { error: given ? 'Wrong PIN' : 'PIN needed', pin: true } };
+}
+function hidePins(cfg) {
+  return { ...cfg, profiles: (cfg.profiles || []).map(({ pin, ...p }) => ({ ...p, hasPin: !!pin })) };
+}
+function keepPins(cfg, current) {
+  const old = new Map((current.profiles || []).map((p) => [p.id, p.pin]));
+  return {
+    ...cfg,
+    profiles: (cfg.profiles || []).map(({ hasPin, ...p }) => {
+      if (p.pin === undefined && hasPin && old.get(p.id)) p.pin = old.get(p.id);
+      if (p.pin === '') delete p.pin; // removed on purpose
+      return p;
+    }),
+  };
+}
+
 async function readBody(req) {
   let s = '';
   for await (const c of req) {
@@ -1187,15 +1221,22 @@ async function serveStatic(req, res, urlPath) {
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC)) return send(res, 403, { error: 'forbidden' });
   try {
+    const st = await fs.stat(file);
+    const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    const head = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, head);
+      return res.end();
+    }
     const body = await fs.readFile(file);
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, head);
     res.end(body);
   } catch {
     send(res, 404, { error: 'not found' });
   }
 }
 
-const COMMANDS = new Set(['up', 'down', 'tune', 'guide', 'info', 'ok', 'back', 'left', 'right', 'mute', 'power', 'crt', 'pause', 'rewind', 'forward', 'live', 'tape', 'volup', 'voldown', 'digit', 'like', 'nope', 'facts', 'announcer', 'bug', 'ondemand', 'play', 'search']);
+const COMMANDS = new Set(['up', 'down', 'tune', 'guide', 'info', 'ok', 'back', 'left', 'right', 'mute', 'power', 'crt', 'pause', 'rewind', 'forward', 'live', 'tape', 'volup', 'voldown', 'digit', 'like', 'nope', 'facts', 'announcer', 'bug', 'ondemand', 'play', 'search', 'sleep', 'surprise', 'recall', 'analog']);
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -1515,17 +1556,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---------- settings ----------
+    if (a === 'settings') {
+      const gate = pinGate(req);
+      if (gate) return send(res, gate.status, gate.body);
+    }
     if (a === 'settings' && req.method === 'GET') {
-      return send(res, 200, JSON.parse(await fs.readFile(channelsFile, 'utf8')));
+      return send(res, 200, hidePins(JSON.parse(await fs.readFile(channelsFile, 'utf8'))));
     }
     if (a === 'settings' && b === 'undo' && req.method === 'POST') {
       if (!existsSync(`${channelsFile}.bak`)) return send(res, 404, { error: 'nothing to undo' });
       const prev = JSON.parse(await fs.readFile(`${channelsFile}.bak`, 'utf8'));
       await saveSettings(prev);
-      return send(res, 200, prev);
+      return send(res, 200, hidePins(prev));
     }
     if (a === 'settings' && req.method === 'PUT') {
-      const cfg = await readBody(req);
+      const cfg = keepPins(await readBody(req), JSON.parse(await fs.readFile(channelsFile, 'utf8')));
       const problems = checkSettings(cfg);
       if (problems.length) return send(res, 422, { problems });
       await saveSettings(cfg);
@@ -1715,6 +1760,34 @@ server.listen(PORT, () => {
     enrichEpisodes();
   })();
 });
+
+// ---------- housekeeping ----------
+// One bad background task shouldn't take every TV off the air.
+process.on('unhandledRejection', (err) => console.error('[rabbitears] background error:', err?.stack || err));
+process.on('uncaughtException', (err) => console.error('[rabbitears] unexpected error:', err?.stack || err));
+
+async function housekeeping() {
+  // Announcer recordings: keep a month's worth.
+  try {
+    let removed = 0;
+    for (const f of await fs.readdir(voiceDir)) {
+      if (!f.endsWith('.wav')) continue;
+      const file = path.join(voiceDir, f);
+      const st = await fs.stat(file).catch(() => null);
+      if (st && Date.now() - st.mtimeMs > 30 * 864e5) {
+        await fs.rm(file, { force: true });
+        removed++;
+      }
+    }
+    if (removed) console.log(`[housekeeping] removed ${removed} old announcer recordings`);
+  } catch {}
+  // TVs that haven't checked in for a day.
+  for (const [id, s] of screens) if (!s.clients.size && Date.now() - (s.seen || 0) > 864e5) screens.delete(id);
+  for (const [who, t] of pinMisses) if (!t.some((x) => Date.now() - x < 60e3)) pinMisses.delete(who);
+  jobs.trim();
+}
+setTimeout(housekeeping, 5 * 60e3).unref();
+setInterval(housekeeping, 6 * 3600e3).unref();
 
 // Refresh one eligible station at a time; never compete with active gathering.
 let discoveryCursor = 0;

@@ -44,7 +44,7 @@ function render(){
   });
 }
 async function load(){
-  try{const res=await fetch('/api/settings',{cache:'no-store'});if(!res.ok)throw Error('Unable to load settings');
+  try{const res=await settingsFetch('/api/settings');if(!res.ok)throw Error('Unable to load settings');
     config=await res.json();baseline=JSON.stringify(config);stations=list(config).filter(c=>c.type==='station'&&Array.isArray(c.blocks));
     $('station').replaceChildren();for(const c of stations){const o=node('option',c.name);o.value=c.id;$('station').append(o)}
     dirty=false;render();$('status').textContent=stations.length?'Ready':'No station channels configured';
@@ -57,8 +57,8 @@ $('save').onclick=async()=>{
   $('save').disabled=true;
   try{
     for(const s of stations)for(const b of s.blocks){if(!b.name||!b.from?.length||b.days?.length===0||Boolean(b.start)!==Boolean(b.end))throw Error('Every block needs a name, source, valid days and both times or neither.')}
-    const check=await fetch('/api/settings',{cache:'no-store'});if(!check.ok||JSON.stringify(await check.json())!==baseline)throw Error('Settings changed elsewhere. Reload before saving.');
-    const res=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
+    const check=await settingsFetch('/api/settings');if(!check.ok||JSON.stringify(await check.json())!==baseline)throw Error('Settings changed elsewhere. Reload before saving.');
+    const res=await settingsFetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
     if(!res.ok){const data=await res.json();throw Error((data.problems||[data.error||'Save failed']).join('; '))}
     baseline=JSON.stringify(config);dirty=false;$('status').textContent='Programming saved.';
   }catch(e){$('status').textContent=e.message}finally{$('save').disabled=false}

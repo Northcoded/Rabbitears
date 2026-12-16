@@ -89,6 +89,12 @@ textarea{font:inherit;font-size:16px;background:var(--panel);color:var(--ink);bo
   <button data-cmd="nope" aria-label="Thumbs down">▼ NOPE</button>
   <button data-cmd="like" aria-label="Thumbs up">▲ LIKE</button>
 </div>
+<div class="row r4">
+  <button data-cmd="recall" aria-label="Last channel">LAST CH</button>
+  <button data-cmd="surprise" aria-label="Surprise channel">SURPRISE</button>
+  <button data-cmd="sleep" aria-label="Sleep timer">SLEEP</button>
+  <button data-cmd="analog" aria-label="Change TV style">TV STYLE</button>
+</div>
 <div class="row r3">
   <button data-cmd="info">WHAT'S ON</button>
   <button data-cmd="facts">POP-UPS</button>
@@ -238,11 +244,12 @@ async function vodShow(path) {
     box.appendChild(b);
   }
 }
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 (async () => {
   const res = await fetch('/api/ondemand').catch(() => null);
   const { categories = [] } = res ? await res.json() : {};
   const sel = $('vod-cat');
-  sel.innerHTML = '<option value="">Pick a channel…</option>' + categories.map((c) => `<option value="${c.id}">${c.name} (${c.count})</option>`).join('');
+  sel.innerHTML = '<option value="">Pick a channel…</option>' + categories.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${Number(c.count) || 0})</option>`).join('');
   sel.addEventListener('change', () => sel.value && vodShow(`/api/ondemand/${encodeURIComponent(sel.value)}`));
   $('vod-tv').addEventListener('click', () => {
     const q = $('vod-q').value.trim();
