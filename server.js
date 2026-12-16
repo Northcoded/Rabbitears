@@ -1183,7 +1183,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
 };
 async function serveStatic(req, res, urlPath) {
-  let rel = urlPath === '/' ? '/index.html' : urlPath === '/remote' ? '/remote.html' : urlPath === '/status' ? '/status.html' : urlPath === '/settings' ? '/settings.html' : urlPath === '/home' ? '/home.html' : urlPath;
+  let rel = urlPath === '/' ? '/index.html' : urlPath === '/remote' ? '/remote.html' : urlPath === '/status' ? '/status.html' : urlPath === '/settings' ? '/settings.html' : urlPath === '/home' ? '/home.html' : urlPath === '/studio' ? '/studio.html' : urlPath === '/programming' ? '/programming.html' : urlPath;
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC)) return send(res, 403, { error: 'forbidden' });
   try {
