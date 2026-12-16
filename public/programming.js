@@ -18,19 +18,23 @@ function render(){
       input.oninput=()=>{if(input.value)b[key]=input.value;else delete b[key];changed()};
       field(card,key,input);
     }
-    const weekdays=node('fieldset');weekdays.append(node('legend','Days (all checked = every day)'));
+    const weekdays=node('fieldset');weekdays.className='sources';weekdays.append(node('legend','Days (all checked = every day)'));
     for(const day of days){
       const input=node('input');input.type='checkbox';input.checked=!b.days||b.days.includes(day);
       input.onchange=()=>{b.days=Array.from(weekdays.querySelectorAll('input:checked')).map(x=>x.value);changed()};
       input.value=day;field(weekdays,day,input);
     }
+    weekdays.querySelectorAll('label').forEach(l=>l.className='chip');
     card.append(weekdays);
-    const sources=node('select');sources.multiple=true;
+    // Source channels as tappable chips: no Ctrl-click, works on a phone.
+    const sources=node('fieldset');sources.className='sources';
+    sources.append(node('legend','Source channels'));
     for(const ch of list(config).filter(c=>!c.type)){
-      const opt=node('option',ch.num+' · '+ch.name);opt.value=ch.id;opt.selected=(b.from||[]).includes(ch.id);sources.append(opt);
+      const input=node('input');input.type='checkbox';input.value=ch.id;input.checked=(b.from||[]).includes(ch.id);
+      input.onchange=()=>{b.from=Array.from(sources.querySelectorAll('input:checked')).map(x=>x.value);changed()};
+      const chip=node('label');chip.className='chip';chip.append(input,node('span',ch.num+' · '+ch.name));sources.append(chip);
     }
-    sources.onchange=()=>{b.from=Array.from(sources.selectedOptions).map(o=>o.value);changed()};
-    field(card,'Source channels',sources);
+    card.append(sources);
     const actions=node('div');actions.className='actions';
     for(const [label,delta] of [['Move up',-1],['Move down',1]]){
       const btn=node('button',label);btn.disabled=i+delta<0||i+delta>=station.blocks.length;

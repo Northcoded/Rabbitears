@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const span = 3 * 3600000;
 let from = Date.now(), rows = [], generation = 0, serverTime = Date.now();
-const clock = ms => new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const clock = ms => new Date(ms).toLocaleTimeString('en-CA', {hour:'numeric',minute:'2-digit'});
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -43,7 +43,7 @@ function render() {
 async function load() {
   const seq = ++generation;
   $('status').textContent = 'Loading listings…';
-  $('window').textContent = new Date(from).toLocaleDateString()+' · '+clock(from)+' – '+clock(from+span);
+  $('window').textContent = new Date(from).toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})+' · '+clock(from)+' – '+clock(from+span);
   try {
     const res = await fetch('/api/guide?from='+from+'&to='+(from+span));
     if (!res.ok) throw Error('Unable to load listings');
