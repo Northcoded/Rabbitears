@@ -829,6 +829,29 @@ video.addEventListener('error', () => {
   const delay = Math.min(backoff, untilBoundary);
   setTimeout(() => seq === state.tuneSeq && tune(state.index, { quiet: true }), delay);
 });
+// Local playback diagnostics: distinguish network starvation from rendering drops.
+// No telemetry is sent outside the browser.
+const playbackHealth = { stalls: 0, stalledMs: 0, since: 0 };
+function finishStall() {
+  if (playbackHealth.since) playbackHealth.stalledMs += performance.now() - playbackHealth.since;
+  playbackHealth.since = 0;
+}
+video.addEventListener('waiting', () => {
+  if (!state.power || video.paused || video.seeking || !video.getAttribute('src') || playbackHealth.since) return;
+  playbackHealth.stalls++;
+  playbackHealth.since = performance.now();
+  clearWarm();
+});
+for (const event of ['playing','pause','emptied','error','seeking']) video.addEventListener(event, finishStall);
+window.rabbitPlaybackHealth = () => {
+  const quality = video.getVideoPlaybackQuality?.();
+  let ahead = 0;
+  for(let i=0;i<video.buffered.length;i++) if(video.buffered.start(i)<=video.currentTime && video.buffered.end(i)>=video.currentTime) ahead=video.buffered.end(i)-video.currentTime;
+  return { channel: current()?.name, readyState: video.readyState, bufferedSeconds: Math.round(ahead*10)/10,
+    stalls: playbackHealth.stalls, stalledSeconds: Math.round((playbackHealth.stalledMs+(playbackHealth.since?performance.now()-playbackHealth.since:0))/100)/10,
+    droppedFrames: quality?.droppedVideoFrames ?? null, totalFrames: quality?.totalVideoFrames ?? null,
+    width: video.videoWidth, height: video.videoHeight, crt: state.crt };
+};
 // Stalled tapes: if nothing plays for a while, re-sync.
 let lastTime = 0;
 let stuckFor = 0;
