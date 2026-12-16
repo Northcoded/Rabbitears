@@ -1,4 +1,3 @@
-import { discoverSources } from './lib/sources.js';
 // Rabbit Ears: a fake cable box for old broadcasts on the Internet Archive.
 // No dependencies; Node 20+.
 import http from 'node:http';
@@ -7,6 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectVideos, searchItems, frameUrl } from './lib/archive.js';
+import { discoverSources } from './lib/sources.js';
 import { buildPlaylist, locate, airings, seededRandom, refreshPlan } from './lib/schedule.js';
 import { aiInfo, aiStats, aiAvailable, curateTapes, AI_VERSION, writeForecastScript, writeFacts, writeAnnouncerLine, channelFromSentence, suggestChannels } from './lib/ai.js';
 import { voiceAvailable, speak } from './lib/voice.js';
@@ -389,11 +389,23 @@ setInterval(() => {
 
 // ---------- what's on ----------
 // A station joins the public lineup only when it has actual programme tapes.
+// Stations that were on air before stay listed while a restart rebuilds them,
+// so a TV watching one isn't bumped to another channel.
+const everLive = new Set(db.kv.get('lineup.live') || []);
+function markLive(id, live) {
+  if (live === everLive.has(id)) return;
+  live ? everLive.add(id) : everLive.delete(id);
+  db.kv.set('lineup.live', [...everLive]);
+}
 function onLineup(ch, profile) {
   if (!channelVisible(ch, profile)) return false;
   if (['weather', 'tapes', 'cableguide', 'ondemand'].includes(ch.type)) return true;
   const pl = playlists.get(ch.id);
-  return !!pl && (pl.station ? pl.blocks : [pl]).some(b => b.entries.some(e => e.kind === 'tape' && e.url));
+  if (!pl) return everLive.has(ch.id);
+  const live = (pl.station ? pl.blocks : [pl]).some(b => b.entries?.some(e => e.kind === 'tape' && e.url));
+  if (live) markLive(ch.id, true);
+  else if (!building.has(ch.id)) markLive(ch.id, false);
+  return live || (building.has(ch.id) && everLive.has(ch.id));
 }
 
 function publicChannel(ch) {
@@ -641,6 +653,7 @@ async function removeChannel(id) {
   pendingRefreshes.delete(id);
   playlists.delete(id);
   db.kv.set(`broadcast:${id}`, null);
+  markLive(id, false);
   await loadChannels();
   return true;
 }
@@ -1705,7 +1718,10 @@ server.listen(PORT, () => {
 
 // Refresh one eligible station at a time; never compete with active gathering.
 let discoveryCursor = 0;
+// Overnight only (1 to 6 a.m.), so Ollama and the Archive aren't busy while you watch.
 const discoveryTimer = setInterval(async () => {
+  const hour = localParts(Date.now()).hour;
+  if (hour < 1 || hour >= 6) return;
   if (building.size) return;
   const candidates = channels.filter(c => !c.type && !hasDailyQuery(c.query));
   if (!candidates.length) return;

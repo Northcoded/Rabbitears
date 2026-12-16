@@ -790,7 +790,7 @@ async function tune(index, { quiet = false } = {}) {
       if (prev && prev !== now.block && cur.kind === 'tape' && serverNow() - cur.startMs < 120e3) announce('block', seq);
     }
   }
-  if (!quiet) showInfo();
+  if (!quiet && now.mode !== 'cableguide') showInfo();
   warmNeighbours();
 }
 
@@ -1022,7 +1022,6 @@ function renderGuide(from, to) {
 }
 function moveGuide(d) {
   if (!state.guideRows?.length) return;
-  sfx.tick();
   state.guideSel = (state.guideSel + d + state.guideRows.length) % state.guideRows.length;
   renderGuide(...state.guideRange);
 }
@@ -1040,7 +1039,6 @@ function moveGuideTime(d) {
   const slot = slots[Math.max(0,Math.min(slots.length-1,i+d))];
   if (!slot) return;
   state.guideTime = Math.max(slot.startMs,state.guideRange[0]);
-  sfx.tick();
   renderGuide(...state.guideRange);
 }
 function closeGuide() {
